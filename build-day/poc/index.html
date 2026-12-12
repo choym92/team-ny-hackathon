@@ -116,6 +116,30 @@ button.n:hover { border-color: var(--ink); }
 .say { font-size: 20px; font-weight: 700; letter-spacing: -.015em; margin: 0; }
 .foot { flex: none; padding: 0 24px 11px; color: var(--ink-2); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 
+/* ---------- files: phone app and web app ---------- */
+.app { position: absolute; inset: 0; z-index: 2; background: #fff; display: flex; flex-direction: column; transform: translateY(101%); visibility: hidden; transition: transform .45s cubic-bezier(.3,0,.1,1), visibility 0s .45s; }
+.app.on { transform: none; visibility: visible; transition: transform .45s cubic-bezier(.3,0,.1,1); }
+.a-top { padding: 48px 18px 0; flex: none; display: flex; justify-content: space-between; min-height: 76px; } .a-top button, .p-head button { border: 0; background: none; color: #005fcc; font-size: 14.5px; font-weight: 500; padding: 4px 0; }
+.p-head { position: relative; } .p-head button { position: absolute; right: 16px; top: 41px; }
+.a-body { flex: 1; overflow-y: auto; padding: 4px 18px 22px; scrollbar-width: none; animation: slide .28s ease-out; } @keyframes slide { from { opacity: 0; transform: translateX(26px); } }
+.a-body h2 { font-size: 27px; letter-spacing: -.025em; line-height: 1.1; margin: 0 0 12px; }
+.row { display: flex; width: 100%; align-items: center; gap: 11px; border: 0; border-bottom: 1px solid #e4e6e9; background: none; padding: 13px 4px; text-align: left; font-size: 16px; font-weight: 500; border-radius: 4px; }
+.row > span { flex: 1; min-width: 0; } .row small { display: block; font-size: 13px; font-weight: 400; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .row em { font-style: normal; font-weight: 400; color: var(--ink-2); font-size: 14px; }
+.row.hit, .leaf.hit, .tab.hit { background: #fff1ae; }
+.ic { flex: none; }
+.prop { display: grid; grid-template-columns: 74px 1fr; gap: 7px 10px; font-size: 13.5px; margin: 0 0 16px; padding: 0 0 14px; border-bottom: 1px solid var(--line); } .prop dt { color: var(--ink-2); } .prop dd { margin: 0; overflow-wrap: anywhere; font-weight: 500; }
+.body { font-size: 16.5px; line-height: 1.5; margin: 0 0 16px; }
+.canvas.web { padding: 0; overflow: hidden; }
+.vault { display: grid; grid-template-columns: 270px minmax(0, 1fr) 230px; height: 100%; }
+.side { background: var(--soft); padding: 16px 12px; overflow-y: auto; } .side h3 { font-size: 14px; margin: 14px 8px 4px; display: flex; gap: 8px; align-items: center; } .side h3:first-child { margin-top: 0; }
+.side h4 { font-size: 13.5px; font-weight: 500; color: var(--ink-2); margin: 7px 8px 2px 26px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.leaf { display: block; width: calc(100% - 26px); margin-left: 26px; text-align: left; border: 0; background: none; border-radius: 6px; padding: 6px 9px; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .leaf:hover { background: #e4e7ea; } .leaf.on { background: #fff; font-weight: 700; box-shadow: 0 0 0 1px var(--line); }
+.page { padding: 30px 40px; overflow-y: auto; } .page > div { max-width: 620px; animation: rise .25s ease-out; } .page .path { color: var(--ink-2); font-size: 13.5px; } .page h2 { font-size: 32px; letter-spacing: -.03em; margin: 5px 0 16px; line-height: 1.1; } .page .prop { font-size: 14.5px; grid-template-columns: 90px 1fr; } .page .body { font-size: 18px; }
+.links { padding: 32px 18px; border-left: 1px solid var(--line); overflow-y: auto; } .links h3 { font-size: 14px; margin: 0 0 6px; } .links .leaf { width: 100%; margin: 0; padding: 7px 0; color: var(--blue); white-space: normal; }
+.views { margin-left: auto; } #dot { position: fixed; z-index: 20; left: 0; top: 0; width: 30px; height: 30px; margin: -15px; border-radius: 50%; background: rgba(240,138,36,.5); border: 2.5px solid var(--act); opacity: 0; pointer-events: none; transition: transform .5s cubic-bezier(.3,0,.1,1), opacity .2s; } #dot.on { opacity: 1; } #dot.tap { background: var(--act); }
+@media (max-width: 1240px) { .vault { grid-template-columns: 220px minmax(0, 1fr); } .links { display: none; } .page { padding: 24px 26px; } }
+@media (max-width: 900px) { .vault { grid-template-columns: 1fr; } }
+
 dialog { border: 0; border-radius: 12px; padding: 26px; width: min(480px, 92vw); color: var(--ink); } dialog::backdrop { background: rgba(17,18,19,.55); } dialog h2 { margin: 0; font-size: 23px; letter-spacing: -.02em; } dialog p { color: var(--ink-2); margin: 9px 0 17px; } dialog label { display: block; font-weight: 700; font-size: 14px; margin-bottom: 14px; } dialog input { display: block; width: 100%; margin-top: 5px; border: 1px solid #a9aeb5; border-radius: 7px; padding: 9px 12px; font-weight: 400; } dialog .r { display: flex; gap: 10px; }
 
 @media (max-width: 1240px) { body { grid-template-columns: 388px minmax(0, 1fr); } .left { padding-left: 66px; padding-right: 2px; } .canvas, .bar, .tabs, .next, .foot { padding-left: 18px; padding-right: 18px; } .graph { column-gap: 24px; min-width: 800px; } }
@@ -133,12 +157,13 @@ dialog { border: 0; border-radius: 12px; padding: 26px; width: min(480px, 92vw);
     <div class="screen">
       <div class="lock" id="lock"><div class="d" id="lockD"></div><div class="t" id="lockT"></div></div>
       <div class="island" id="island"><div class="in"><p><span id="heard"></span></p><div class="wave" id="wave"></div></div><div class="ok">Sent to Vera ✓</div></div>
-      <div class="p-head">Vera</div>
+      <div class="app" id="app"><div class="a-top"><button id="aBack"></button><button id="aMsg">Messages</button></div><div class="a-body" id="aBody"></div></div>
+      <div class="p-head">Vera<button id="aOpen">Files</button></div>
       <div class="thread" id="thread" aria-live="polite"></div>
       <form class="compose" id="pForm"><input id="pIn" aria-label="Message Vera" placeholder="iMessage" autocomplete="off"><button aria-label="Send"><svg width="15" height="17" viewBox="0 0 15 17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 15.5v-14M1.5 7.5l6-6 6 6"/></svg></button></form>
     </div>
   </div>
-  <p class="p-note">iMessage preview</p>
+  <p class="p-note" id="pNote">iMessage preview</p>
 </section>
 
 <main class="kb">
@@ -149,6 +174,7 @@ dialog { border: 0; border-radius: 12px; padding: 26px; width: min(480px, 92vw);
   <div class="foot" id="foot"></div>
 </main>
 
+<div id="dot"></div>
 <dialog id="keys"><form method="dialog"><h2>Turn on live search</h2><p>Keys stay in this browser tab and go only to Tavily and Anthropic. They are never written to the file. Closing the tab clears them.</p><label>Tavily API key<input id="kT" type="password" autocomplete="off" placeholder="tvly-…"></label><label>Claude API key<input id="kC" type="password" autocomplete="off" placeholder="sk-ant-…"></label><div class="r"><button class="btn" value="save">Use these keys</button><button class="sbtn" value="clear">Use the sample</button></div></form></dialog>
 
 <script>
@@ -157,7 +183,9 @@ dialog { border: 0; border-radius: 12px; padding: 26px; width: min(480px, 92vw);
    CONFIG: edit these to change the demo
    ============================================================ */
 const MODEL = 'claude-opus-5-5';
-const PACE = 1.6;   /* Play demo: higher leaves more time to talk over each step */
+/* Play demo: the second each step starts, counted from the click. Matches the narration script. */
+const CUES = { ask: 14, plan: 51, note: 64, recall: 80, phone: 89, events: 92, folder: 94.5, file: 97, web: 101.5, research: 104.5, riley: 107.5, idea: 110, map: 112.5, end: 118 };
+const WORD = 330;   /* milliseconds per dictated word, about the speed of reading aloud */
 const STORY = {
   ask:    "A friend told me about a builders night at Datadog on Monday. What's happening in the AI community this week?",
   plan:   'Plan it and save the research.',
@@ -199,7 +227,8 @@ const seed = () => [
   { path: 'events/coffee-meetup', title: 'Coffee meetup', status: 'been', event: { title: 'Coffee meetup', start: '2026-12-08T18:00', end: null, venue: 'Chelsea', address: null, source_url: null }, graph: null,
     files: [{ id: 's1', kind: 'note', name: 'dana-theater-tools.md', text: 'Sat next to Dana. They build ticketing tools for small theaters and need testers.', people: ['Dana'], follow_ups: [], tags: ['theater'] }] },
   { path: 'ideas/comedy', title: 'Comedy', status: 'idea', event: null, graph: null,
-    files: [{ id: 's2', kind: 'note', name: 'glove-rule.md', text: 'On the train nobody looks up for a man doing a backflip, but drop one glove and six strangers start yelling.', people: [], follow_ups: [], tags: ['subway'] }] }
+    files: [{ id: 's2', kind: 'note', name: 'glove-rule.md', text: 'On the train nobody looks up for a man doing a backflip, but drop one glove and six strangers start yelling.', people: [], follow_ups: [], tags: ['subway'] },
+            { id: 's3', kind: 'note', name: 'tree-signs.md', text: 'Every tree on my block has a handwritten sign for the dogs. The dogs have not read them.', people: [], follow_ups: [], tags: ['neighbors'] }] }
 ];
 
 /* ============================================================
@@ -230,6 +259,7 @@ const live = () => !!(keys.t && keys.c);
 let kb = (() => { try { const v = JSON.parse(store.get('vera-kb2', localStorage)); if (Array.isArray(v) && v.length) return v; } catch {} return seed(); })();
 let cur = null;        /* path of the open folder, or 'now' for the current search */
 let g = null;          /* graph of the current search: { ask, searches, pages, events, live, secs, ... } */
+let view = 'map', webSel = null, appAt = [];
 let panel = null, found = null, busy = false, playing = 0, rec = null, run = null;
 const seen = new Set();  /* node ids already drawn, so only new ones animate */
 const persist = () => store.set('vera-kb2', JSON.stringify(kb), localStorage);
@@ -423,7 +453,7 @@ function startGraph(ask, isLive) { g = { ask, live: isLive, searches: [], pages:
    ============================================================ */
 async function submit(text) {
   text = text.trim(); if (!text || busy) return;
-  busy = true; $('pIn').value = ''; $('lock').classList.add('up'); dropQuick(); bubble('me', text);
+  busy = true; view = 'map'; showApp(false); $('pIn').value = ''; $('lock').classList.add('up'); dropQuick(); bubble('me', text);
   const isCmd = text.length < 60 && g && g.events.length;
   const wantsPlan = isCmd && /\bplan (it|this|that)\b/i.test(text), wantsSave = isCmd && /\bsave (it|this|that|the (research|source|details))\b/i.test(text);
   if (wantsPlan || wantsSave) { await sleep(450); coordinate(wantsPlan, wantsSave); busy = false; return; }
@@ -469,11 +499,13 @@ const fresh = id => { if (seen.has(id)) return ''; seen.add(id); return ` new" s
 
 function draw(flashPath) {
   delay = 0;
-  const set = (label, st) => { const l = kb.filter(f => f.status === st); return `<div><h2>${label}</h2><div class="set">${l.map(f => `<button class="tab ${f.path === cur ? 'cur' : ''} ${f.path === flashPath ? 'fresh' : ''}" data-f="${esc(f.path)}" title="${esc(f.title)}">${esc(f.title)}</button>`).join('') || '<span class="none">None yet</span>'}</div></div>`; };
+  const set = (label, st) => { const l = kb.filter(f => f.status === st); return `<div><h2>${label}</h2><div class="set">${l.map(f => `<button class="tab ${f.path === cur && view === 'map' ? 'cur' : ''} ${f.path === flashPath ? 'fresh' : ''}" data-f="${esc(f.path)}" title="${esc(f.title)}">${esc(f.title)}</button>`).join('') || '<span class="none">None yet</span>'}</div></div>`; };
   const saved = g && kb.some(f => f.graph && f.graph.ask === g.ask && f.path === cur);
-  $('tabs').innerHTML = (g && !kb.some(f => f.event && g.events[0] && bare(f.event.source_url) === bare(g.events[0].source_url)) ? `<div><h2>Search</h2><div class="set"><button class="tab ${cur === 'now' ? 'cur' : ''}" data-f="now">${g.events.length ? 'Latest results' : 'Searching now'}</button></div></div>` : '') + set('Planned', 'planned') + set('Been to', 'been') + set('Ideas', 'idea');
+  $('tabs').innerHTML = (g && !kb.some(f => f.event && g.events[0] && bare(f.event.source_url) === bare(g.events[0].source_url)) ? `<div><h2>Search</h2><div class="set"><button class="tab ${cur === 'now' && view === 'map' ? 'cur' : ''}" data-f="now">${g.events.length ? 'Latest results' : 'Searching now'}</button></div></div>` : '') + set('Planned', 'planned') + set('Been to', 'been') + set('Ideas', 'idea') + `<div class="views"><h2>View</h2><div class="set"><button class="tab ${view === 'map' ? 'cur' : ''}" data-v="map">Search tree</button><button class="tab ${view === 'web' ? 'cur' : ''}" data-v="web">Web app</button></div></div>`;
+  $('canvas').classList.toggle('web', view === 'web'); drawApp();
   const f = folder(cur), gr = cur === 'now' ? g : f && f.graph;
-  if (!gr && !f) { $('canvas').innerHTML = `<div class="hello"><h2>What's happening in your city, and what it takes to get there.</h2><p>Press the Action Button and ask. Vera searches the web, plans around your day, and files what you learn.</p><button data-try="ask">${esc(STORY.ask)}</button></div>`; }
+  if (view === 'web') drawWeb();
+  else if (!gr && !f) { $('canvas').innerHTML = `<div class="hello"><h2>What's happening in your city, and what it takes to get there.</h2><p>Press the Action Button and ask. Vera searches the web, plans around your day, and files what you learn.</p><button data-try="ask">${esc(STORY.ask)}</button></div>`; }
   else drawGraph(gr, f);
   drawPanel(f, gr);
 }
@@ -514,6 +546,32 @@ function drawGraph(gr, f) {
     <div class="col">${f ? folderHtml(f) : ready ? '<div class="slot">Say “save the research” and the snippet, its source and your notes go here.</div>' : ''}</div></div>`;
   wires(edges);
 }
+/* The same files, seen two ways: the phone app and the web app */
+const ICON = { folder: '<svg class="ic" width="19" height="16" viewBox="0 0 17 14" aria-hidden="true"><path fill="#16181b" d="M1 2.500C1 1.700 1.700 1 2.500 1h3.600l1.700 2h6.700c.8 0 1.500.7 1.500 1.500v7c0 .8-.7 1.500-1.500 1.500h-12C1.700 13 1 12.300 1 11.500z"/></svg>', file: '<svg class="ic" width="16" height="19" viewBox="0 0 16 19" fill="none" stroke="#5a6068" stroke-width="1.600" stroke-linejoin="round" aria-hidden="true"><path d="M2 1h8l4 4v13H2zM5 9h6M5 13h6"/></svg>', person: '<svg class="ic" width="17" height="18" viewBox="0 0 17 18" fill="none" stroke="#16181b" stroke-width="1.800" aria-hidden="true"><circle cx="8.500" cy="5" r="3.700"/><path d="M1 17c.8-4.500 3.600-6 7.500-6s6.700 1.500 7.500 6"/></svg>' };
+const nice = n => n.replace(/\.md$/, '').replace(/-/g, ' ').replace(/^./, c => c.toUpperCase());
+const groups = () => [...new Set(kb.map(f => f.path.split('/')[0]))];
+const inGroup = x => kb.filter(f => f.path.split('/')[0] === x);
+const peopleOf = () => allFiles().flatMap(x => x.people.map(p => ({ p, x })));
+const props = x => `<dl class="prop">${x.folder.event ? `<dt>Event</dt><dd>${esc(x.folder.title)}</dd>` : ''}${x.folder.event && x.folder.event.start ? `<dt>Date</dt><dd>${dayShort(x.folder.event.start)}</dd>` : ''}${x.people.length ? `<dt>People</dt><dd>${esc(x.people.join(', '))}</dd>` : ''}${x.tags.length ? `<dt>Tags</dt><dd>${esc(x.tags.join(', '))}</dd>` : ''}${x.follow_ups.length ? `<dt>Follow up</dt><dd>${esc(x.follow_ups.join(', '))}</dd>` : ''}${x.source ? `<dt>Source</dt><dd><a href="${esc(x.source)}" target="_blank" rel="noopener noreferrer">${esc(dom(x.source))}</a></dd>` : ''}</dl>`;
+function drawApp() {
+  const [a, b, c] = appAt, row = (key, ic, t, sub, n) => `<button class="row" data-go="${esc(key)}">${ICON[ic]}<span>${esc(t)}${sub ? `<small>${esc(sub)}</small>` : ''}</span>${n == null ? '' : `<em>${n}</em>`}</button>`;
+  const x = c && allFiles().find(f => f.id === c); let h;
+  if (x) h = `<h2>${esc(nice(x.name))}</h2>${props(x)}<p class="body">${esc(x.text)}</p>`;
+  else if (b && folder(b)) h = `<h2>${esc(folder(b).title)}</h2>` + folder(b).files.map(f => row(f.id, 'file', nice(f.name), f.text)).join('');
+  else if (a === 'people') h = '<h2>People</h2>' + peopleOf().map(({ p, x }) => row('p:' + x.id, 'person', p, x.folder.title)).join('');
+  else if (a) h = `<h2>${esc(nice(a))}</h2>` + inGroup(a).map(f => row(f.path, 'folder', f.title, f.event && f.event.start ? dayShort(f.event.start) : '', f.files.length)).join('');
+  else h = '<h2>Your files</h2>' + groups().map(k => row(k, 'folder', nice(k), '', inGroup(k).length)).join('') + row('people', 'person', 'People', '', peopleOf().length);
+  $('aBody').innerHTML = h; $('aBack').textContent = x ? '‹ ' + (b ? 'Back' : 'People') : b ? '‹ ' + nice(a) : a ? '‹ Your files' : '';
+}
+function goApp(next) { appAt = next; drawApp(); const b = $('aBody'); b.scrollTop = 0; b.style.animation = 'none'; void b.offsetWidth; b.style.animation = ''; }
+function showApp(on) { if (on) { goApp([]); $('lock').classList.add('up'); } $('app').classList.toggle('on', on); $('pNote').textContent = on ? 'Mobile app preview' : 'iMessage preview'; }
+function drawWeb() {
+  const all = allFiles(), x = all.find(f => f.id === webSel) || all.find(f => found && found.includes(f.id)) || all.find(f => f.folder.path === cur) || all[0], leaf = (f, t) => `<button class="leaf ${f.id === x.id ? 'on' : ''}" data-open="${esc(f.id)}">${esc(t || nice(f.name))}</button>`;
+  const near = all.filter(f => f.id !== x.id && f.folder.path === x.folder.path);
+  $('canvas').innerHTML = `<div class="vault"><nav class="side" aria-label="Files">${groups().map(k => `<h3>${ICON.folder}${esc(nice(k))}</h3>` + inGroup(k).map(f => `<h4 title="${esc(f.title)}">${esc(f.title)}</h4>` + all.filter(y => y.folder.path === f.path).map(y => leaf(y)).join('')).join('')).join('')}<h3>${ICON.person}People</h3>${peopleOf().map(({ p, x: f }) => `<button class="leaf" data-open="${esc(f.id)}">${esc(p)}</button>`).join('')}</nav>
+    <article class="page"><div><span class="path">${esc(x.folder.path)}</span><h2>${esc(nice(x.name))}</h2>${props(x)}<p class="body">${esc(x.text)}</p></div></article>
+    <aside class="links"><h3>${near.length ? 'In this folder' : 'Nothing else in this folder'}</h3>${near.map(f => `<button class="leaf" data-open="${esc(f.id)}">${esc(nice(f.name))}</button>`).join('')}</aside></div>`;
+}
 let lastEdges = [];
 function wires(edges) {
   lastEdges = edges; const box = document.querySelector('.graph'), svg = box && box.querySelector(':scope > svg'); if (!svg) return;
@@ -539,7 +597,7 @@ function drawPanel(f, gr) {
   if (panel && panel.say) h = `<section class="next"><p class="say">${esc(panel.say)}</p></section>`;
   else if (panel && panel.page != null && gr && gr.pages[panel.page]) { const p = gr.pages[panel.page]; h = `<section class="next detail"><h2>${esc(p.title)}</h2><p>${esc(p.content)}</p><div class="r"><a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">Open ${esc(dom(p.url))}</a></div></section>`; }
   else if (panel && panel.steps) h = `<section class="next"><h2>To make it happen${run && run.live && g && g.secs ? `<span>Question to plan in ${g.secs.toFixed(0)} seconds</span>` : ''}</h2><div class="steps">${steps(panel.steps).map(s => `<div class="step ${s.warn ? 'warn' : ''}"><b>${esc(s.t)}</b><p>${esc(s.p)}</p>${s.u ? `<a href="${esc(s.u)}" target="_blank" rel="noopener noreferrer">${esc(s.a)}</a>` : ''}</div>`).join('')}</div></section>`;
-  $('next').innerHTML = h;
+  $('next').innerHTML = view === 'web' ? '' : h;
   const r = [];
   if (gr && !gr.live) r.push('Sample run: example searches over real Luma listings saved December 12 at 1:45 PM.');
   if (run && run.live && run.tokens) { if (run.pass) r.push(`Tavily: ${g.searches.length} ${g.searches.length === 1 ? 'search' : 'searches'}${run.creditsKnown ? `, ${run.credits} credits` : ''}.`); r.push(`Claude: ${run.tokens.toLocaleString('en-US')} tokens.`); }
@@ -554,7 +612,7 @@ function clock() { const n = nyNow(); $('lockD').textContent = dayLong(n); $('lo
    ============================================================ */
 $('wave').innerHTML = '<i></i>'.repeat(16) + '<span>Listening</span>';
 const island = (st, text = '') => { $('island').className = 'island ' + (st || ''); if (st === 'open') $('heard').textContent = text; };
-async function press() { const a = $('ab'); a.classList.remove('ring'); void a.offsetWidth; a.classList.add('down', 'ring'); $('phone').classList.add('buzz'); await sleep(260); a.classList.remove('down'); setTimeout(() => { a.classList.remove('ring'); $('phone').classList.remove('buzz'); }, 900); }
+async function press() { showApp(false); const a = $('ab'); a.classList.remove('ring'); void a.offsetWidth; a.classList.add('down', 'ring'); $('phone').classList.add('buzz'); await sleep(260); a.classList.remove('down'); setTimeout(() => { a.classList.remove('ring'); $('phone').classList.remove('buzz'); }, 900); }
 async function sent() { island('sent'); await sleep(850); island(); $('lock').classList.add('up'); await sleep(350); }
 async function listen() {
   if (busy || playing) return;
@@ -571,26 +629,38 @@ async function listen() {
 }
 async function speak(text, id) {
   await press(); island('open'); await sleep(550);
-  const w = text.split(' '); for (let i = 1; i <= w.length; i++) { if (id !== playing) return; $('heard').textContent = w.slice(0, i).join(' '); await sleep(165); }
+  const w = text.split(' '); for (let i = 1; i <= w.length; i++) { if (id !== playing) return; $('heard').textContent = w.slice(0, i).join(' '); await sleep(WORD); }
   await sleep(650); if (id === playing) await sent();
 }
 
 /* ============================================================
    PLAY DEMO: the whole story, live or sample
    ============================================================ */
-function reset() { kb = seed(); persist(); g = null; cur = null; panel = null; found = null; run = null; seen.clear(); $('thread').innerHTML = ''; $('lock').classList.remove('up'); island(); clock(); draw(); }
+function reset() { view = 'map'; webSel = null; showApp(false); kb = seed(); persist(); g = null; cur = null; panel = null; found = null; run = null; seen.clear(); $('thread').innerHTML = ''; $('lock').classList.remove('up'); island(); clock(); draw(); }
+const hide = () => $('dot').classList.remove('on', 'tap');
+async function tap(sel) {   /* moves a visible pointer to a control and clicks it */
+  const el = document.querySelector(sel), d = $('dot'); if (!el) return; el.scrollIntoView({ block: 'nearest' });
+  const r = el.getBoundingClientRect(); d.classList.add('on'); d.style.transform = `translate(${r.left + Math.min(r.width * .6, 150)}px, ${r.top + r.height / 2}px)`;
+  await sleep(620); d.classList.add('tap'); el.classList.add('hit'); await sleep(280); d.classList.remove('tap'); if (playing) el.click();
+}
 async function play() {
-  if (playing) { playing = 0; island(); $('playBtn').textContent = 'Play demo'; return; }
+  if (playing) { playing = 0; island(); hide(); $('playBtn').textContent = 'Play demo'; return; }
   if (busy) return;
-  const id = playing = Date.now(), ok = () => id === playing, wait = async ms => { await sleep(ms * PACE); return ok(); };
-  const say = async t => { await speak(t, id); if (ok()) await submit(t); return ok(); };
+  const id = playing = Date.now(); let t0 = id;
+  /* waits for a cue; if a live search ran long, later cues slide by the same amount */
+  const at = async s => { const late = Date.now() - t0 - s * 1000; if (late > 1500) t0 += late; while (id === playing && Date.now() < t0 + s * 1000) await sleep(Math.min(100, Math.max(0, t0 + s * 1000 - Date.now()))); return id === playing; };
+  const say = async t => { await speak(t, id); if (id === playing) await submit(t); return id === playing; };
   $('playBtn').textContent = 'Stop'; reset();
-  if (!await wait(1200) || !await say(STORY.ask) || !await wait(5500)) return;
-  if (g && g.events.length) { if (!await say(STORY.plan) || !await wait(6000)) return; }
-  $('lock').classList.remove('up'); divider('After the event');
-  if (!await wait(900) || !await say(STORY.note) || !await wait(4500)) return;
-  divider('A week later');
-  if (!await wait(500) || !await say(STORY.recall)) return;
+  if (!await at(CUES.ask) || !await say(STORY.ask)) return;
+  if (g && g.events.length) { if (!await at(CUES.plan) || !await say(STORY.plan)) return; }
+  if (!await at(CUES.note - 1.5)) return; $('lock').classList.remove('up'); divider('After the event');
+  if (!await at(CUES.note) || !await say(STORY.note)) return;
+  if (!await at(CUES.recall - .5)) return; divider('A week later');
+  if (!await at(CUES.recall) || !await say(STORY.recall)) return;
+  const n = allFiles().find(x => x.kind === 'note' && x.people.includes('Riley')) || allFiles()[0], res = n.folder.files.find(x => x.kind === 'research'), idea = allFiles().find(x => x.id === 's2');
+  const steps = [['phone', '#aOpen'], ['events', `[data-go="${n.folder.path.split('/')[0]}"]`], ['folder', `[data-go="${n.folder.path}"]`], ['file', `[data-go="${n.id}"]`], ['web', '[data-v="web"]'], ['research', res && `.side [data-open="${res.id}"]`], ['riley', `.side [data-open="${n.id}"]`], ['idea', idea && '.side [data-open="s2"]'], ['map', '[data-v="map"]']];
+  for (const [cue, sel] of steps) { if (!await at(CUES[cue])) return; if (sel) await tap(sel); }
+  hide(); if (!await at(CUES.end)) return;
   playing = 0; $('playBtn').textContent = 'Play demo';
 }
 
@@ -600,8 +670,11 @@ async function play() {
 $('pForm').onsubmit = e => { e.preventDefault(); if (!playing) submit($('pIn').value); };
 $('ab').onclick = listen; $('lock').onclick = () => { if (!playing) $('lock').classList.add('up'); };
 $('playBtn').onclick = play; $('resetBtn').onclick = () => { if (!busy && !playing) reset(); };
-$('tabs').onclick = e => { const b = e.target.closest('[data-f]'); if (!b || busy || playing) return; cur = b.dataset.f; found = null; const f = folder(cur); panel = cur === 'now' && g.events[0] ? { steps: g.events[0] } : f && f.status === 'planned' && f.event ? { steps: f.event } : null; seen.clear(); draw(); };
+$('aOpen').onclick = () => showApp(true); $('aMsg').onclick = () => showApp(false); $('aBack').onclick = () => goApp(appAt.length === 3 && !appAt[1] ? ['people'] : appAt.slice(0, -1));
+$('aBody').onclick = e => { const r = e.target.closest('[data-go]'); if (!r) return; const k = r.dataset.go; goApp(k.startsWith('p:') ? ['people', null, k.slice(2)] : [...appAt, k]); };
+$('tabs').onclick = e => { const v = e.target.closest('[data-v]'); if (v) { if (busy) return; view = v.dataset.v; webSel = null; draw(); return; } const b = e.target.closest('[data-f]'); if (!b || busy || playing) return; view = 'map'; cur = b.dataset.f; found = null; const f = folder(cur); panel = cur === 'now' && g.events[0] ? { steps: g.events[0] } : f && f.status === 'planned' && f.event ? { steps: f.event } : null; seen.clear(); draw(); };
 $('canvas').onclick = e => {
+  const o = e.target.closest('[data-open]'); if (o) { webSel = o.dataset.open; return drawWeb(); }
   if (busy || playing) return;
   if (e.target.closest('[data-try]')) return submit(STORY.ask);
   const p = e.target.closest('[data-page]'); if (p) { panel = { page: +p.dataset.page }; return draw(); }
