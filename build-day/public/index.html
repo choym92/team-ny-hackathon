@@ -101,6 +101,24 @@ button.n:hover { border-color: var(--ink); }
 .folder h3 { margin: 0 2px; font-size: 13.5px; overflow-wrap: anywhere; display: flex; gap: 7px; align-items: center; }
 .file { background: #fff; border: 1.5px solid transparent; border-radius: 8px; padding: 8px 11px; font-size: 13.5px; line-height: 1.33; } .file.new { animation: pop .4s cubic-bezier(.2,1.2,.4,1) backwards, hl 2.6s ease-out; } @keyframes hl { 0%, 45% { background: #fff1ae; } }
 .file.found { border-color: var(--ink); box-shadow: 0 0 0 1.5px var(--ink); background: #fffbe6; }
+/* Memory graph and the self-improvement loop */
+.graph.mem { grid-template-columns: minmax(0, .55fr) minmax(0, .8fr) minmax(0, 1.35fr) minmax(0, 1.3fr); min-width: 760px; }
+.n.you { background: var(--ink); color: #fff; border-color: var(--ink); font-weight: 700; text-align: center; }
+.n.branch { border: 2px solid var(--ink); font-weight: 700; }
+.n.topic { cursor: pointer; } .n.topic:hover, .n.note:hover { border-color: var(--ink); }
+.n.lesson { background: var(--green-bg); border-color: #8fd0a8; }
+.n.lesson.fresh-l { border-color: var(--green); box-shadow: 0 0 0 1.5px var(--green); }
+.n.lesson em { font-style: normal; font-weight: 700; color: var(--green); font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; margin-right: 5px; }
+.n.note { cursor: pointer; font-size: 12.5px; } .n.note.found { border-color: var(--ink); box-shadow: 0 0 0 1.5px var(--ink); background: #fffbe6; }
+.loop { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.loop span { background: var(--soft); border-radius: 7px; padding: 6px 10px; font-size: 13px; font-weight: 500; }
+.loop span.on { background: var(--green-bg); color: #00642e; } .loop i { color: var(--ink-2); font-style: normal; }
+.loop-note { margin: 8px 0 0; font-size: 13px; color: var(--ink-2); }
+/* Live mini-map in the phone chat */
+.b.mini { background: #fff; border: 1px solid var(--line); padding: 8px 9px 6px; cursor: pointer; width: 85%; white-space: normal; }
+.b.mini svg { display: block; width: 100%; height: auto; }
+.b.mini small { display: block; font-size: 11.5px; color: var(--ink-2); margin-top: 3px; }
+.learn { align-self: flex-start; font-size: 12.5px; color: #00642e; background: var(--green-bg); border-radius: 12px; padding: 5px 10px; animation: rise .25s ease-out; }
 .file b { display: block; font-size: 12.5px; } .file p { margin: 2px 0 0; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; } .file .src { font-size: 12.5px; display: inline-block; margin-top: 3px; }
 .tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; } .tags span, .tags a { font-size: 12px; font-weight: 500; border-radius: 5px; padding: 2px 7px; background: #e5edff; color: #00308c; text-decoration: none; } .tags a { background: var(--yellow); color: #2b2300; }
 .slot { border: 1.5px dashed #b5bac1; border-radius: 11px; padding: 14px; color: var(--ink-2); font-size: 13.5px; }
@@ -232,6 +250,7 @@ let cur = null;        /* path of the open folder, or 'now' for the current sear
 let g = null;          /* graph of the current search: { ask, searches, pages, events, live, secs, ... } */
 let panel = null, found = null, busy = false, playing = 0, rec = null, run = null;
 const seen = new Set();  /* node ids already drawn, so only new ones animate */
+let lessons = [], lastUse = { used: [], learned: [] };  /* what Vera has learned, from the server */
 const persist = () => store.set('vera-kb2', JSON.stringify(kb), localStorage);
 const folder = p => kb.find(f => f.path === p);
 const allFiles = () => kb.flatMap(f => f.files.map(x => ({ ...x, folder: f })));
@@ -370,6 +389,7 @@ async function serverAgent(text) {
   }
   if (!r) throw new Error('Vera stopped before answering.');
   run.receipt = r.receipt;
+  if (r.memory) { lessons = r.memory.all; lastUse = { used: r.memory.used, learned: r.memory.learned }; }
   if (r.events.length) return { kind: 'events', events: r.events.map(e => ({ title: e.title, start: nyLocal(e.start), end: nyLocal(e.end), venue: e.venue, address: e.address, price: e.price, source_url: e.source_url, prep: [] })) };
   if (r.note) { const x = kbFromServer(r.note, text); return { kind: 'note', f: x.folder, file: x }; }
   if (r.notes_found.length) return { kind: 'recall', answer: r.reply, hits: r.notes_found.map(h => kbFromServer(h, h.text)) };
@@ -390,7 +410,7 @@ async function sampleAgent(text) {
   for (const [i, s] of SAMPLE.searches.entries()) { g.searches[i].wait = false; g.searches[i].count = s.hits.length; addPages(i, s.hits.map(h => ({ url: L + h, ...SAMPLE.pages[h] }))); draw(); await sleep(1300); }
   return { kind: 'events', events: SAMPLE.events };
 }
-function startGraph(ask, isLive) { g = { ask, live: isLive, searches: [], pages: [], events: [] }; cur = 'now'; panel = null; found = null; seen.clear(); draw(); }
+function startGraph(ask, isLive) { g = { ask, live: isLive, searches: [], pages: [], events: [] }; cur = 'now'; panel = null; found = null; seen.clear(); if (run) { run.mini = document.createElement('div'); run.mini.className = 'b vera mini'; run.mini.onclick = () => { if (busy || playing || !g) return; cur = 'now'; panel = g.events[0] ? { steps: g.events[0] } : null; seen.clear(); draw(); }; $('thread').append(run.mini); bottom(); } draw(); }
 
 /* ============================================================
    ONE MESSAGE IN, ONE REPLY OUT
@@ -407,9 +427,10 @@ async function submit(text) {
     const r = await (live() ? serverAgent(text) : sampleAgent(text));
     run.secs = (performance.now() - run.t0) / 1000; typing.remove();
     if (r.kind === 'events') showEvents(r.events);
-    else if (r.kind === 'note') { cur = r.f.path; found = null; panel = null; draw(r.f.path); bubble('vera', `Saved to ${r.f.title}.${r.file.people.length ? `\nPeople: ${r.file.people.join(', ')}` : ''}${r.file.follow_ups.length ? `\nFollow up: ${r.file.follow_ups.join(', ')}` : ''}`); }
-    else if (r.kind === 'recall') { const x = r.hits[0]; if (x) { cur = x.folder.path; found = r.hits.map(h => h.id); } panel = { say: r.answer }; draw(); if (x) { const n = document.querySelector('.file.found'); if (n) n.scrollIntoView({ block: 'nearest' }); } bubble('vera', r.answer + (x && x.text !== r.answer ? `\n\n“${x.text}”` : '')); }
+    else if (r.kind === 'note') { cur = 'memory'; found = [r.file.id]; panel = { folder: r.f.path }; seen.clear(); draw(r.f.path); bubble('vera', `Saved to ${r.f.title}.${r.file.people.length ? `\nPeople: ${r.file.people.join(', ')}` : ''}${r.file.follow_ups.length ? `\nFollow up: ${r.file.follow_ups.join(', ')}` : ''}`); }
+    else if (r.kind === 'recall') { const x = r.hits[0]; if (x) { cur = 'memory'; found = r.hits.map(h => h.id); } panel = { say: r.answer }; seen.clear(); draw(); if (x) { const n = document.querySelector('.file.found'); if (n) n.scrollIntoView({ block: 'nearest' }); } bubble('vera', r.answer + (x && x.text !== r.answer ? `\n\n“${x.text}”` : '')); }
     else { panel = { say: r.text }; draw(); bubble('vera', r.text); }
+    if (run.live && lastUse.learned.length) { const l = document.createElement('div'); l.className = 'learn'; l.textContent = 'Vera learned: ' + lastUse.learned.join('; '); $('thread').append(l); bottom(); }
   } catch (e) { typing.remove(); if (g) g.searches.forEach(s => s.wait = false); panel = { say: e.message }; draw(); bubble('vera', e.message + ' Your saved notes still work.'); }
   busy = false;
 }
@@ -443,14 +464,59 @@ const fresh = id => { if (seen.has(id)) return ''; seen.add(id); return ` new" s
 
 function draw(flashPath) {
   delay = 0;
-  const set = (label, st) => { const l = kb.filter(f => f.status === st); return `<div><h2>${label}</h2><div class="set">${l.map(f => `<button class="tab ${f.path === cur ? 'cur' : ''} ${f.path === flashPath ? 'fresh' : ''}" data-f="${esc(f.path)}" title="${esc(f.title)}">${esc(f.title)}</button>`).join('') || '<span class="none">None yet</span>'}</div></div>`; };
+  if (run && run.mini && g) run.mini.innerHTML = miniSvg(g);
   const saved = g && kb.some(f => f.graph && f.graph.ask === g.ask && f.path === cur);
-  $('tabs').innerHTML = (g && !kb.some(f => f.event && g.events[0] && bare(f.event.source_url) === bare(g.events[0].source_url)) ? `<div><h2>Search</h2><div class="set"><button class="tab ${cur === 'now' ? 'cur' : ''}" data-f="now">${g.events.length ? 'Latest results' : 'Searching now'}</button></div></div>` : '') + set('Planned', 'planned') + set('Been to', 'been') + set('Ideas', 'idea');
+  $('tabs').innerHTML = (g ? `<div><h2>Search</h2><div class="set"><button class="tab ${cur === 'now' ? 'cur' : ''}" data-f="now">${g.events.length ? 'Latest results' : 'Searching now'}</button></div></div>` : '') + `<div><h2>Memory</h2><div class="set"><button class="tab ${cur === 'memory' ? 'cur' : ''} ${flashPath ? 'fresh' : ''}" data-f="memory">${kb.length} topics · ${lessons.length} ${lessons.length === 1 ? 'lesson' : 'lessons'} learned</button></div></div>`;
+  if (cur === 'memory') { drawMemory(); drawPanel(null, null); return; }
   const f = folder(cur), gr = cur === 'now' ? g : f && f.graph;
   if (!gr && !f) { $('canvas').innerHTML = `<div class="hello"><h2>What's happening in your city, and what it takes to get there.</h2><p>Press the Action Button and ask. Vera searches the web, plans around your day, and files what you learn.</p><button data-try="ask">${esc(STORY.ask)}</button></div>`; }
   else drawGraph(gr, f);
   drawPanel(f, gr);
 }
+/* You -> what Vera knows (planned, been to, ideas, learned) -> topics and lessons -> notes. */
+function drawMemory() {
+  const groups = [['planned', 'Planned'], ['been', 'Been to'], ['idea', 'Ideas']].map(([st, label]) => ({ id: 'b-' + st, label, items: kb.filter(f => f.status === st) })).filter(x => x.items.length);
+  const edges = [], newL = new Set(lastUse.learned), usedL = new Set(lastUse.used);
+  const branches = groups.map(x => `<div class="n branch${fresh('m' + x.id)}" data-n="${x.id}">${esc(x.label)}<small>${x.items.length} ${x.items.length === 1 ? 'topic' : 'topics'}</small></div>`);
+  if (lessons.length) branches.push(`<div class="n branch${fresh('mb-learned')}" data-n="b-learned">What Vera learned<small>Used in every new search</small></div>`);
+  let topics = '', notes = '';
+  groups.forEach(x => { edges.push(['you', x.id, '']); x.items.forEach((f, i) => {
+    const id = 't-' + x.id + i, hot = f.files.some(y => found && found.includes(y.id)) || (panel && panel.folder === f.path);
+    edges.push([x.id, id, hot ? 'hot' : '']);
+    topics += `<div class="n topic ${panel && panel.folder === f.path ? 'sel' : ''}${fresh('m' + f.path)}" data-n="${id}" data-mf="${esc(f.path)}">${esc(f.title)}<small>${esc(f.path)} · ${f.files.length} ${f.files.length === 1 ? 'file' : 'files'}</small></div>`;
+    f.files.slice(-3).forEach(y => { const nid = 'f-' + y.id, isFound = found && found.includes(y.id); edges.push([id, nid, isFound ? 'hot' : '']);
+      notes += `<div class="n note ${isFound ? 'found' : ''}${fresh('m' + y.id)}" data-n="${nid}" data-mf="${esc(f.path)}">${esc(y.name)}<small>${esc([...y.people, ...y.tags.slice(0, 2)].join(' · ') || y.kind)}</small></div>`; });
+  }); });
+  if (lessons.length) { edges.push(['you', 'b-learned', newL.size ? 'hot' : '']); lessons.forEach((l, i) => { const id = 'l-' + i, isNew = newL.has(l.lesson);
+    edges.push(['b-learned', id, isNew || usedL.has(l.lesson) ? 'hot' : '']);
+    topics += `<div class="n lesson ${isNew ? 'fresh-l' : ''}${fresh('ml' + l.lesson)}" data-n="${id}">${isNew ? '<em>New</em>' : ''}${esc(l.lesson)}<small>${l.uses ? `Used in ${l.uses} later ${l.uses === 1 ? 'request' : 'requests'}` : 'Learned from: “' + esc(short(l.from, 40)) + '”'}</small></div>`; }); }
+  $('canvas').innerHTML = `<div class="graph mem"><svg></svg>
+    <div class="ch">You</div><div class="ch">Memory<small>Filed automatically</small></div><div class="ch">Topics and lessons<small>${lessons.length} learned</small></div><div class="ch">Notes<small>Your exact words</small></div>
+    <div class="col"><div class="n you${fresh('m-you')}" data-n="you">You</div></div>
+    <div class="col">${branches.join('')}</div><div class="col">${topics}</div><div class="col">${notes}</div></div>`;
+  wires(edges);
+}
+const short = (t, k) => (String(t).length > k ? String(t).slice(0, k - 1) + '…' : String(t));
+
+/* A small live copy of the search map, inside the chat. */
+function miniSvg(gr) {
+  const W = 240, H = 112, used = new Map(gr.events.map((e, i) => [bare(e.source_url), i])), ready = gr.events.length > 0;
+  const pages = gr.pages.map((p, i) => ({ ...p, i })).sort((a, b) => (used.has(bare(b.url)) - used.has(bare(a.url))) || a.i - b.i).slice(0, 7).sort((a, b) => a.i - b.i);
+  const ys = n => Array.from({ length: n }, (_, k) => n === 1 ? H / 2 : 12 + k * (H - 24) / (n - 1));
+  const X = [12, 76, 150, 224], sy = ys(gr.searches.length), py = ys(pages.length), ey = ys(gr.events.length);
+  const line = (x1, y1, x2, y2, c) => `<path d="M${x1} ${y1}C${(x1 + x2) / 2} ${y1} ${(x1 + x2) / 2} ${y2} ${x2} ${y2}" fill="none" stroke="${c === 'hot' ? '#16181b' : '#c9ced4'}" stroke-width="${c === 'hot' ? 2 : 1.2}" opacity="${c === 'dim' ? .35 : 1}"/>`;
+  let e = '', d = '';
+  gr.searches.forEach((s, i) => { e += line(X[0], H / 2, X[1], sy[i], ready && pages.some(p => p.from.includes(i) && used.get(bare(p.url)) === 0) ? 'hot' : ''); d += `<circle cx="${X[1]}" cy="${sy[i]}" r="6" fill="#fccc0a">${s.wait ? '<animate attributeName="r" values="5;8;5" dur="1s" repeatCount="indefinite"/>' : ''}</circle>`; });
+  pages.forEach((p, k) => { p.from.forEach(i => { if (sy[i] != null) e += line(X[1], sy[i], X[2], py[k], ready ? (used.get(bare(p.url)) === 0 ? 'hot' : used.has(bare(p.url)) ? '' : 'dim') : ''); });
+    if (used.has(bare(p.url))) e += line(X[2], py[k], X[3], ey[used.get(bare(p.url))], used.get(bare(p.url)) === 0 ? 'hot' : '');
+    d += `<circle cx="${X[2]}" cy="${py[k]}" r="4.5" fill="#fff" stroke="#8a9099" stroke-width="1.5" opacity="${ready && !used.has(bare(p.url)) ? .4 : 1}"/>`; });
+  gr.events.forEach((ev, i) => { const c = hitOf(ev); d += `<circle cx="${X[3]}" cy="${ey[i]}" r="${i ? 5 : 7}" fill="${!ev.start ? '#a15c00' : c ? '#c9281f' : '#00803a'}" stroke="#16181b" stroke-width="${i ? 0 : 2}"/>`; });
+  d += `<circle cx="${X[0]}" cy="${H / 2}" r="7" fill="#16181b"/>`;
+  const busy = gr.searches.some(s => s.wait), top = gr.events[0], c = top && hitOf(top);
+  const cap = !gr.searches.length ? 'Thinking…' : busy ? `Searching the web · ${gr.searches.length} ${gr.searches.length === 1 ? 'search' : 'searches'}` : `${gr.searches.length} searches · ${gr.pages.length} sources${ready ? ` · ${gr.events.length} events${top ? (c ? ' · top pick overlaps your calendar' : top.start ? ' · top pick fits your day' : '') : ''}` : ' · reading…'}`;
+  return `<svg viewBox="0 0 ${W} ${H}">${e}${d}</svg><small>${esc(cap)} · tap to open</small>`;
+}
+
 function eventNode(e, i, few) {
   const c = hitOf(e), past = few;
   return `<button class="n event ${i ? '' : 'best'}${fresh('e' + e.title)}" data-n="e${i}"><b>${esc(e.title)}</b><small>${e.start ? `${dayShort(e.start)}, ${time(e.start)}` : 'Time not confirmed'}${e.venue ? '<br>' + esc(e.venue) : ''}</small>${past || i ? '' : `<span class="fit ${!e.start ? '' : c ? 'conflict' : 'fits'}">${!e.start ? 'Time not confirmed' : c ? 'Overlaps ' + esc(c.title.replace(/^./, x => x.toLowerCase())) : 'Fits your day'}</span>`}</button>`;
@@ -511,6 +577,8 @@ new ResizeObserver(() => wires(lastEdges)).observe($('canvas'));
 function drawPanel(f, gr) {
   let h = '';
   if (panel && panel.say) h = `<section class="next"><p class="say">${esc(panel.say)}</p></section>`;
+  else if (panel && panel.folder && folder(panel.folder)) h = `<section class="next">${folderHtml(folder(panel.folder))}</section>`;
+  else if (cur === 'memory') { const u = lastUse; h = `<section class="next"><h2>How Vera gets better<span>${lessons.length} ${lessons.length === 1 ? 'lesson' : 'lessons'} kept</span></h2><div class="loop"><span class="${u.used.length ? 'on' : ''}">Recall what it learned</span><i>→</i><span>Search with Tavily</span><i>→</i><span>Fit to your calendar</span><i>→</i><span>Plan</span><i>→</i><span>File your notes</span><i>→</i><span class="${u.learned.length ? 'on' : ''}">Learn something new</span><i>↺</i></div><p class="loop-note">${u.used.length || u.learned.length ? `Last request used ${u.used.length} ${u.used.length === 1 ? 'lesson' : 'lessons'} and learned ${u.learned.length} new.` : 'Each request starts from what Vera has learned so far, and adds to it.'} Lessons live in notes/_memory.json.</p></section>`; }
   else if (panel && panel.page != null && gr && gr.pages[panel.page]) { const p = gr.pages[panel.page]; h = `<section class="next detail"><h2>${esc(p.title)}</h2><p>${esc(p.content)}</p><div class="r"><a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">Open ${esc(dom(p.url))}</a></div></section>`; }
   else if (panel && panel.steps) h = `<section class="next"><h2>To make it happen${run && run.live && g && g.secs ? `<span>Question to plan in ${g.secs.toFixed(0)} seconds</span>` : ''}</h2><div class="steps">${steps(panel.steps).map(s => `<div class="step ${s.warn ? 'warn' : ''}"><b>${esc(s.t)}</b><p>${esc(s.p)}</p>${s.u ? `<a href="${esc(s.u)}" target="_blank" rel="noopener noreferrer">${esc(s.a)}</a>` : ''}</div>`).join('')}</div></section>`;
   $('next').innerHTML = h;
@@ -578,6 +646,7 @@ $('tabs').onclick = e => { const b = e.target.closest('[data-f]'); if (!b || bus
 $('canvas').onclick = e => {
   if (busy || playing) return;
   if (e.target.closest('[data-try]')) return submit(STORY.ask);
+  const mf = e.target.closest('[data-mf]'); if (mf) { panel = { folder: mf.dataset.mf }; found = null; return draw(); }
   const p = e.target.closest('[data-page]'); if (p) { panel = { page: +p.dataset.page }; return draw(); }
   const n = e.target.closest('.n.event'); if (n) { const f = folder(cur), gr = cur === 'now' ? g : f && f.graph, i = +n.dataset.n.slice(1); if (cur === 'now' && i) { g.events.unshift(...g.events.splice(i, 1)); seen.clear(); } const ev = gr ? gr.events[cur === 'now' ? 0 : i] : null; if (ev) { panel = { steps: ev }; draw(); } }
 };
@@ -588,6 +657,7 @@ drawMode(); clock(); setInterval(clock, 20000); draw();
     const cal = await (await fetch('/api/calendar')).json();
     CAL.splice(0, CAL.length, ...cal.map(c => ({ title: c.title, who: c.with || null, what: c.title.split(/ with /i)[0].toLowerCase(), email: c.email || '', start: nyLocal(c.start), end: nyLocal(c.end) })));
     serverUp = true;
+    lessons = await (await fetch('/api/memory')).json();
     for (const n of await (await fetch('/api/notes')).json()) { const d = await (await fetch('/api/notes/' + encodeURIComponent(n.id))).json(); kbFromServer(d.entry, d.text); }
   } catch {}
   drawMode(); draw();

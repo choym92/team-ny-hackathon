@@ -9,6 +9,7 @@ import { z } from "zod";
 import { eventEnd, findConflict, getSchedule } from "./calendar.js";
 import { calendarLink, gmailLink, mapLink } from "./links.js";
 import { folders, keywordSearch, readIndex, saveNote, type NoteEntry } from "./notes.js";
+import { readMemory, updateMemory, type Lesson } from "./memory.js";
 import { extract, search, type Receipt } from "./tavily.js";
 
 const MODEL = process.env.VERA_MODEL ?? "claude-opus-5-5";
@@ -54,7 +55,15 @@ const EventSchema = z.object({
   why: z.string(),
   unconfirmed: z.array(z.string()),
 });
-const FinalSchema = z.object({ reply: z.string(), events: z.array(EventSchema) });
+const FinalSchema = z.object({
+  reply: z.string(),
+  events: z.array(EventSchema),
+  learned: z
+    .array(z.string())
+    .describe(
+      "0 to 2 short, lasting things this request shows about the person's tastes or routine (e.g. 'Into AI community meetups', 'Prefers free events'). Leave out anything already in what you learned earlier, and one-off details.",
+    ),
+});
 
 export type Progress = (message: string) => void;
 
@@ -62,7 +71,7 @@ export type Progress = (message: string) => void;
 export type TraceNode = {
   id: string;
   parent: string | null;
-  kind: "request" | "query" | "result" | "extract" | "schedule" | "event" | "plan" | "saved" | "notes";
+  kind: "request" | "memory" | "learned" | "query" | "result" | "extract" | "schedule" | "event" | "plan" | "saved" | "notes";
   label: string;
   pass?: number;
   url?: string;
@@ -81,6 +90,7 @@ export type AskResult = {
   note: NoteEntry | null;
   notes_found: object[];
   trace: TraceNode[];
+  memory: { used: string[]; learned: string[]; all: Lesson[] };
   receipt: { tavily_searches: number; tavily_extracts: number; tavily_credits: number; search_passes: number; claude_input_tokens: number; claude_output_tokens: number; seconds: number; model: string };
 };
 
@@ -277,13 +287,21 @@ export async function ask(text: string, now: Date, progress: Progress, onNode: (
 
   const specs = [searchEvents, getPageDetails, getScheduleTool, planEvent, saveNoteTool, findNotes];
   const nyNow = now.toLocaleString("en-US", { timeZone: "America/New_York", dateStyle: "full", timeStyle: "short" });
-  const prompt = `Now: ${nyNow} (America/New_York, ISO ${now.toISOString()}).\n\n${text}`;
+  const memory = readMemory();
+  if (memory.length) node({ parent: ROOT, kind: "memory", label: `Used ${memory.length} thing${memory.length === 1 ? "" : "s"} learned before`, detail: memory.map((l) => l.lesson).join("; ") });
+  const recalled = memory.length
+    ? `\n\nWhat you have learned about this person from earlier requests (use it to choose searches and rank events; mention it only when it changes your pick):\n${memory.map((l) => `- ${l.lesson}`).join("\n")}`
+    : "";
+  const prompt = `Now: ${nyNow} (America/New_York, ISO ${now.toISOString()}).${recalled}\n\n${text}`;
   const { raw, model } = process.env.ANTHROPIC_API_KEY
     ? await viaApi(specs, prompt, receipt)
     : await viaLocalClaude(specs, prompt, receipt);
 
   const parsed = FinalSchema.safeParse(typeof raw === "string" ? safeJson(raw) : raw);
-  const answer = parsed.success ? parsed.data : { reply: (typeof raw === "string" && raw) || "I couldn't finish that request.", events: [] };
+  const answer = parsed.success ? parsed.data : { reply: (typeof raw === "string" && raw) || "I couldn't finish that request.", events: [], learned: [] };
+  const all = updateMemory(memory, answer.learned, text, now);
+  const learned = answer.learned.filter((l) => all.some((m) => m.lesson === l.trim().slice(0, 120) && m.uses === 0));
+  for (const l of learned) node({ parent: ROOT, kind: "learned", label: l });
 
   // Keep only upcoming events whose source came from Tavily, then badge them against the calendar in code.
   const events = answer.events
@@ -314,6 +332,7 @@ export async function ask(text: string, now: Date, progress: Progress, onNode: (
     note,
     notes_found: notesFound,
     trace,
+    memory: { used: memory.map((l) => l.lesson), learned, all },
     receipt: {
       tavily_searches: receipt.searches,
       tavily_extracts: receipt.extracts,

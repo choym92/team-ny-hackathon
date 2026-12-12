@@ -4,6 +4,7 @@ import express from "express";
 import { fileURLToPath } from "node:url";
 import { ask } from "./agent.js";
 import { loadCalendar } from "./calendar.js";
+import { readMemory } from "./memory.js";
 import { readIndex, readNote } from "./notes.js";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -50,6 +51,10 @@ app.post("/api/ask", async (req, res) => {
 
 app.get("/api/calendar", (_req, res) => {
   res.json(loadCalendar());
+});
+
+app.get("/api/memory", (_req, res) => {
+  res.json(readMemory());
 });
 
 app.get("/api/notes", (_req, res) => {
