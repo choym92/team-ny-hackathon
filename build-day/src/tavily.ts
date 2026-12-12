@@ -1,44 +1,66 @@
-export interface Page { url: string; title: string; text: string; published?: string }
-export interface Spend { searches: number; pages: number; credits: number }
+// Tavily Search and Extract over HTTP. Every call adds its real credit usage to the receipt.
+export type Receipt = {
+  searches: number;
+  extracts: number;
+  credits: number;
+  inputTokens: number;
+  outputTokens: number;
+  searchPasses: number;
+  started: number;
+};
 
-async function call(path: string, body: unknown): Promise<any> {
-  const key = process.env.TAVILY_API_KEY;
-  if (!key) throw new Error("TAVILY_API_KEY is not set");
-  for (let attempt = 0; ; attempt++) {
+export type SearchResult = { title: string; url: string; content: string; score: number; published_date?: string };
+
+const API = "https://api.tavily.com";
+
+async function call(path: string, body: object, receipt: Receipt): Promise<any> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const res = await fetch(`https://api.tavily.com/${path}`, {
+      const res = await fetch(`${API}/${path}`, {
         method: "POST",
-        headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-        signal: AbortSignal.timeout(15_000),
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.TAVILY_API_KEY}` },
+        body: JSON.stringify({ ...body, include_usage: true }),
+        signal: AbortSignal.timeout(25_000),
       });
-      if (res.ok) return await res.json();
-      const retry = res.status === 429 || res.status >= 500;
-      const err = new Error(`Tavily ${path} returned ${res.status}: ${(await res.text()).slice(0, 200)}`);
-      if (!retry) throw Object.assign(err, { final: true });
-      throw err;
-    } catch (e) {
-      if (attempt >= 1 || (e as any).final) throw e;
+      if (!res.ok) throw new Error(`Tavily ${path} returned ${res.status}: ${(await res.text()).slice(0, 200)}`);
+      const data = await res.json();
+      receipt.credits += data.usage?.credits ?? 0;
+      return data;
+    } catch (err) {
+      lastError = err;
     }
   }
+  throw lastError;
 }
 
-export async function search(query: string, spend: Spend): Promise<Page[]> {
-  const r = await call("search", {
-    query, search_depth: "basic", max_results: 7, topic: "general", country: "united states",
-    include_published_date: true, include_usage: true,
-  });
-  spend.searches++;
-  spend.credits += r.usage?.credits ?? 0;
-  return (r.results ?? []).map((x: any) => ({
-    url: x.url, title: x.title ?? "", text: x.content ?? "", published: x.published_date ?? undefined,
-  }));
+// Each call also reports its own credits and wall-clock seconds, for the search tree.
+export async function search(query: string, receipt: Receipt, includeDomains?: string[]) {
+  receipt.searches++;
+  const started = Date.now();
+  const data = await call(
+    "search",
+    {
+      query,
+      search_depth: "basic",
+      max_results: 6,
+      topic: "general",
+      country: "united states",
+      ...(includeDomains?.length ? { include_domains: includeDomains } : {}),
+    },
+    receipt,
+  );
+  return { results: (data.results ?? []) as SearchResult[], credits: data.usage?.credits ?? 0, seconds: (Date.now() - started) / 1000 };
 }
 
-export async function extract(urls: string[], spend: Spend): Promise<Page[]> {
-  const r = await call("extract", { urls, extract_depth: "basic", format: "markdown", include_usage: true });
-  const ok = r.results ?? [];
-  spend.pages += ok.length;
-  spend.credits += r.usage?.credits ?? 0;
-  return ok.map((x: any) => ({ url: x.url, title: x.title ?? "", text: String(x.raw_content ?? "").slice(0, 7000) }));
+export async function extract(urls: string[], query: string, receipt: Receipt) {
+  receipt.extracts++;
+  const started = Date.now();
+  const data = await call("extract", { urls, query, chunks_per_source: 3 }, receipt);
+  return {
+    credits: data.usage?.credits ?? 0,
+    seconds: (Date.now() - started) / 1000,
+    pages: (data.results ?? []).map((r: any) => ({ url: r.url, content: String(r.raw_content ?? "").slice(0, 6000) })),
+    failed: (data.failed_results ?? []).map((f: any) => f.url ?? f),
+  };
 }

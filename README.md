@@ -1,6 +1,6 @@
 # Team NY — Build Day (2026-12-12)
 
-> One-line pitch: _TBD_
+> **Vera NYC:** ask once to find what's happening in New York, fit it into your day, plan it, and remember it. Built with Claude + Tavily.
 
 **The challenge:** Combine Claude's latest model and reasoning with Tavily's real-time web search, extraction, and research capabilities to turn a local problem into a working solution. Tracks are in [`IDEAS.md`](IDEAS.md).
 
@@ -10,6 +10,10 @@
 |------|--------|------|
 | Paul Cho | [@choym92](https://github.com/choym92) | |
 | Ben Cole | [@BenCole-1](https://github.com/BenCole-1) | |
+
+## Vera NYC
+
+The project lives in [`build-day/`](build-day/). See [`build-day/README.md`](build-day/README.md) for what it does and how to run it.
 
 ## Rules for the day
 

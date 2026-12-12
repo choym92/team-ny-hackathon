@@ -2,7 +2,7 @@
 
 `index.html` is the demo for the video. It is a single file with no install: open it in Chrome and press **Play demo** (about 56 seconds).
 
-It is separate from the server app one folder up. They share the idea, not the code.
+The server app one folder up now uses this design (`public/index.html`), with Live mode going through the server instead of keys in the browser.
 
 ## Sample or live
 - **Sample (default):** scripted example searches over real Luma listings saved December 12 at 1:45 PM. The screen says "Sample." If you record this version, say so.

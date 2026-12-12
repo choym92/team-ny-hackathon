@@ -17,14 +17,15 @@ New Yorkers miss local events, and lose what they gain from the ones they attend
 Claude (`claude-opus-5-5`) reads the request and chooses a tool. Every web search goes through Tavily Search and Extract. Plain code handles calendar conflicts, links, and checks that each event's source came from the search and that its quoted date appears on the page. Each answer ends with a receipt of real searches, credits, tokens and seconds.
 
 ## Run it
-Needs Node 24 and two API keys.
+Needs Node 24 and a Tavily key. A Claude key is optional: without one, Vera runs through your local Claude Code login (`claude` installed and signed in).
 
 ```bash
 npm install
-cp .env.example .env   # add ANTHROPIC_API_KEY and TAVILY_API_KEY
+cp .env.example .env   # TAVILY_API_KEY, and ANTHROPIC_API_KEY if you have one (or put them in the repo-root .env)
 npm run dev            # http://localhost:3000
-npm test
 ```
+
+Open the page and press **Play demo** for the whole story, or type into the phone. The top-right button switches between **Live** (real Tavily searches and Claude through the server, streamed into the map as they happen) and **Sample** (the scripted run from `poc/`, no API calls). Keys stay on the server and never reach the browser.
 
 ## Today's limits
 - The calendar is sample data with fictional people (`data/calendar.json`).

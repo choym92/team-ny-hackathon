@@ -1,65 +1,67 @@
-import Anthropic from "@anthropic-ai/sdk";
+// Vera NYC server: POST /api/ask, GET /api/notes, GET /api/notes/:id, and the one-page interface.
+import { config } from "dotenv";
 import express from "express";
 import { fileURLToPath } from "node:url";
-import { z } from "zod";
-import { Agent, UserError } from "./agent.ts";
-import { schedule } from "./calendar.ts";
-import { Notes } from "./notes.ts";
-import { nowInNewYork } from "./time.ts";
+import { ask } from "./agent.js";
+import { loadCalendar } from "./calendar.js";
+import { readIndex, readNote } from "./notes.js";
 
-const notes = new Notes();
-const agent = new Agent(notes);
+const root = fileURLToPath(new URL("..", import.meta.url));
+config({ path: [`${root}.env`, `${root}../.env`], quiet: true });
+
 const app = express();
-app.use(express.json({ limit: "50kb" }));
-app.use(express.static(fileURLToPath(new URL("../public", import.meta.url))));
+app.use(express.json());
+app.use(express.static(`${root}public`));
 
-const friendly = (e: unknown) => {
-  if (e instanceof UserError) return e.message;
-  console.error(e);
-  if (e instanceof Anthropic.AuthenticationError) return "The Claude API key was rejected. Check .env.";
-  if (e instanceof Anthropic.RateLimitError) return "Claude is rate limited. Wait a few seconds and try again.";
-  if (e instanceof Anthropic.APIConnectionError) return "Can't reach Claude. Check the internet connection.";
-  if (e instanceof Anthropic.APIError) return `Claude returned an error (${e.status}).`;
-  return "Something went wrong. Check the server log.";
-};
-
-app.get("/api/status", (_req, res) => {
-  res.json({
-    claude: Boolean(process.env.ANTHROPIC_API_KEY), tavily: Boolean(process.env.TAVILY_API_KEY),
-    calendar: schedule(nowInNewYork()),
-  });
-});
-
-// Streams progress lines, then one result line (newline-delimited JSON).
+// Plain JSON by default (for scripts and the iPhone Shortcut); ?stream=1 sends progress lines first.
 app.post("/api/ask", async (req, res) => {
-  const body = z.object({ text: z.string().trim().min(1).max(4000) }).safeParse(req.body);
-  if (!body.success) { res.status(400).json({ error: "Type or say something first." }); return; }
-  res.setHeader("Content-Type", "application/x-ndjson");
-  const send = (x: unknown) => res.write(`${JSON.stringify(x)}\n`);
+  const text = typeof req.body?.text === "string" ? req.body.text.trim() : "";
+  if (!text) return void res.status(400).json({ error: "text is required" });
+  const now = req.body.now && !Number.isNaN(Date.parse(req.body.now)) ? new Date(req.body.now) : new Date();
+  const stream = req.query.stream === "1";
+  if (stream) res.type("application/x-ndjson");
+  const send = (obj: object) => res.write(JSON.stringify(obj) + "\n");
   try {
-    send({ type: "result", ...(await agent.run(body.data.text, nowInNewYork(), (message) => send({ type: "progress", message }))) });
-  } catch (e) {
-    send({ type: "error", message: friendly(e) });
+    const result = await ask(
+      text,
+      now,
+      (message) => stream && send({ type: "progress", message }),
+      (node) => stream && send({ type: "node", ...node }),
+      Array.isArray(req.body.folders) ? req.body.folders.filter((f: unknown) => typeof f === "string").slice(0, 30).map((f: string) => f.slice(0, 80)) : [],
+    );
+    console.log(`[ask] ${JSON.stringify(result.receipt)}`);
+    if (stream) {
+      send({ type: "result", ...result });
+      res.end();
+    } else {
+      res.json(result);
+    }
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error(`[ask] failed: ${message}`);
+    if (stream) {
+      send({ type: "error", message });
+      res.end();
+    } else {
+      res.status(502).json({ error: message });
+    }
   }
-  res.end();
 });
 
-const s = z.string().max(500);
-const PlanBody = z.object({
-  title: s, date: s, start_time: s, end_time: s, venue: s, address: s, source_url: z.url({ protocol: /^https?$/ }),
-});
-app.post("/api/plan", async (req, res) => {
-  const body = PlanBody.safeParse(req.body);
-  if (!body.success) { res.status(400).json({ error: "That event is missing details." }); return; }
-  try { res.json(await agent.plan(body.data, nowInNewYork())); }
-  catch (e) { res.status(502).json({ error: friendly(e) }); }
+app.get("/api/calendar", (_req, res) => {
+  res.json(loadCalendar());
 });
 
-app.get("/api/notes", (_req, res) => { res.json(notes.list()); });
+app.get("/api/notes", (_req, res) => {
+  res.json(readIndex());
+});
+
 app.get("/api/notes/:id", (req, res) => {
-  const n = notes.read(req.params.id);
-  if (n) res.json(n); else res.status(404).json({ error: "Note not found." });
+  const note = readNote(req.params.id);
+  if (!note) return void res.status(404).json({ error: "No such note" });
+  res.json(note);
 });
 
-const port = Number(process.env.PORT) || 3000;
-app.listen(port, "127.0.0.1", () => console.log(`Vera NYC: http://localhost:${port}`));
+const port = Number(process.env.PORT ?? 3000);
+const host = process.env.HOST ?? "127.0.0.1";
+app.listen(port, host, () => console.log(`Vera NYC on http://${host === "0.0.0.0" ? "localhost" : host}:${port}`));
