@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { ask } from "./agent.js";
 import { loadCalendar } from "./calendar.js";
 import { memoryMarkdown, readMemory } from "./memory.js";
+import { reflect } from "./reflect.js";
 import { readIndex, readNote } from "./notes.js";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -52,6 +53,14 @@ app.post("/api/ask", async (req, res) => {
 
 app.get("/api/calendar", (_req, res) => {
   res.json(loadCalendar());
+});
+
+app.post("/api/reflect", async (_req, res) => {
+  try {
+    res.json({ ...(await reflect(new Date())), markdown: memoryMarkdown() });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : String(err) });
+  }
 });
 
 app.get("/api/memory", (_req, res) => {

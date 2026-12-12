@@ -110,6 +110,8 @@ button.n:hover { border-color: var(--ink); }
 .loop { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .loop span { background: var(--soft); border-radius: 7px; padding: 6px 10px; font-size: 13px; font-weight: 500; }
 .loop span.on { background: var(--green-bg); color: #00643e; } .loop i { color: var(--ink-2); font-style: normal; }
+.reflect { margin-left: 12px; vertical-align: 3px; background: var(--ink); color: #fff; border: 0; border-radius: 8px; padding: 6px 12px; font-size: 13px; font-weight: 700; } .reflect:disabled { background: var(--yellow); color: var(--ink); }
+.rmsg { margin: 10px 0 0; padding: 9px 12px; border-radius: 9px; background: var(--green-bg); color: #00643e; font-size: 14px; font-weight: 500; }
 .md { margin: 10px 0 0; max-height: 96px; overflow: auto; background: var(--soft); border-radius: 9px; padding: 10px 12px; font: 12.5px/1.45 ui-monospace, "SF Mono", Menlo, monospace; white-space: pre-wrap; }
 /* Live mini-map in the phone chat */
 .b.mini { background: #fff; border: 1px solid var(--line); padding: 8px 9px 6px; cursor: pointer; width: 85%; white-space: normal; }
@@ -257,7 +259,7 @@ let cur = null;        /* path of the open folder, or 'now' for the current sear
 let g = null;          /* graph of the current search: { ask, searches, pages, events, live, secs, ... } */
 let panel = null, found = null, busy = false, playing = 0, rec = null, run = null;
 const seen = new Set();  /* node ids already drawn, so only new ones animate */
-let lessons = [], memoryMd = '', lastUse = { used: [], learned: [] }, memNet = null, memSig = '';  /* what Vera has learned, from the server */
+let reflecting = false, reflectMsg = '', lessons = [], memoryMd = '', lastUse = { used: [], learned: [] }, memNet = null, memSig = '';  /* what Vera has learned, from the server */
 const persist = () => store.set('vera-kb2', JSON.stringify(kb), localStorage);
 const folder = p => kb.find(f => f.path === p);
 const allFiles = () => kb.flatMap(f => f.files.map(x => ({ ...x, folder: f })));
@@ -533,7 +535,7 @@ function drawTree(scope) {
   $('canvas').innerHTML = '<div id="memgraph"></div>';
   memNet = new vis.Network($('memgraph'), { nodes: new vis.DataSet(N), edges: new vis.DataSet(E) }, {
     groups: MEM_GROUPS,
-    layout: { hierarchical: { direction: 'LR', sortMethod: 'directed', levelSeparation: 215, nodeSpacing: 115, treeSpacing: 130, shakeTowards: 'roots' } },
+    layout: { hierarchical: { direction: 'LR', sortMethod: 'directed', levelSeparation: 320, nodeSpacing: 120, treeSpacing: 140, shakeTowards: 'roots' } },
     physics: false,
     nodes: { shapeProperties: { borderRadius: 9 }, font: { face: 'Inter, -apple-system, BlinkMacSystemFont, sans-serif', color: '#16181b', multi: 'html', bold: { size: 14 } }, shadow: { enabled: true, color: 'rgba(0,0,0,.07)', size: 6, x: 0, y: 2 } },
     edges: { color: { color: '#b5bac1' }, width: 1.5, smooth: { type: 'cubicBezier', forceDirection: 'horizontal', roundness: .5 }, arrows: { to: { enabled: false } } },
@@ -626,7 +628,7 @@ function drawPanel(f, gr) {
   let h = '';
   if (panel && panel.say) h = `<section class="next"><p class="say">${esc(panel.say)}</p></section>`;
   else if (panel && panel.folder && folder(panel.folder)) h = `<section class="next">${folderHtml(folder(panel.folder))}</section>`;
-  else if (cur === 'memory') { const u = lastUse; h = `<section class="next"><h2>How Vera gets better<span>${u.used.length || u.learned.length ? `Last request used ${u.used.length} ${u.used.length === 1 ? 'lesson' : 'lessons'}, learned ${u.learned.length} new` : 'Each request reads this file first and can add to it.'}</span></h2><div class="loop"><span class="${u.used.length ? 'on' : ''}">Read MEMORY.md</span><i>→</i><span>Search with Tavily</span><i>→</i><span>Fit to your calendar</span><i>→</i><span>Plan</span><i>→</i><span>File your notes</span><i>→</i><span class="${u.learned.length ? 'on' : ''}">Write new lessons to MEMORY.md</span><i>↺</i></div>${memoryMd ? `<pre class="md">${esc(memoryMd)}</pre>` : ''}</section>`; }
+  else if (cur === 'memory') { const u = lastUse; h = `<section class="next"><h2>How Vera gets better<button class="reflect" data-reflect ${reflecting ? 'disabled' : ''}>${reflecting ? 'Rereading your notes…' : '↻ Reflect on my notes'}</button><span>${u.used.length || u.learned.length ? `Last request used ${u.used.length} ${u.used.length === 1 ? 'lesson' : 'lessons'}, learned ${u.learned.length} new` : 'Each request reads this file first and can add to it.'}</span></h2><div class="loop"><span class="${u.used.length ? 'on' : ''}">Read MEMORY.md</span><i>→</i><span>Search with Tavily</span><i>→</i><span>Fit to your calendar</span><i>→</i><span>Plan</span><i>→</i><span>File your notes</span><i>→</i><span class="${u.learned.length ? 'on' : ''}">Write new lessons to MEMORY.md</span><i>↺</i></div>${reflectMsg ? `<p class="rmsg">${esc(reflectMsg)}</p>` : ''}${memoryMd ? `<pre class="md">${esc(memoryMd)}</pre>` : ''}</section>`; }
   else if (TREES.includes(cur)) h = `<section class="next"><p class="say" style="font-size:15px;color:var(--ink-2)">Click a folder or note to open its files. Drag to move, scroll to zoom.</p></section>`;
   else if (panel && panel.page != null && gr && gr.pages[panel.page]) { const p = gr.pages[panel.page]; h = `<section class="next detail"><h2>${esc(p.title)}</h2><p>${esc(p.content)}</p><div class="r"><a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">Open ${esc(dom(p.url))}</a></div></section>`; }
   else if (panel && panel.steps) h = `<section class="next"><h2>To make it happen${run && run.live && g && g.secs ? `<span>Question to plan in ${g.secs.toFixed(0)} seconds</span>` : ''}</h2><div class="steps">${steps(panel.steps).map(s => `<div class="step ${s.warn ? 'warn' : ''}"><b>${esc(s.t)}</b><p>${esc(s.p)}</p>${s.u ? `<a href="${esc(s.u)}" target="_blank" rel="noopener noreferrer">${esc(s.a)}</a>` : ''}</div>`).join('')}</div></section>`;
@@ -690,6 +692,18 @@ async function play() {
    ============================================================ */
 $('pForm').onsubmit = e => { e.preventDefault(); if (!playing) submit($('pIn').value); };
 $('canvas').addEventListener('submit', e => { if (e.target.id !== 'helloForm') return; e.preventDefault(); if (!playing && !busy) submit($('helloIn').value); });
+$('next').addEventListener('click', async e => {
+  if (!e.target.closest('[data-reflect]') || reflecting || busy || playing) return;
+  if (!serverUp) { reflectMsg = 'Reflection needs the live server.'; return draw(); }
+  reflecting = true; reflectMsg = ''; draw();
+  try {
+    const r = await (await fetch('/api/reflect', { method: 'POST' })).json();
+    if (r.error) throw new Error(r.error);
+    lessons = r.lessons; memoryMd = r.markdown; lastUse = { used: [], learned: r.added };
+    reflectMsg = `Reread ${r.notes} notes in ${r.seconds} s. ${r.summary}`;
+  } catch (err) { reflectMsg = 'Reflection failed: ' + err.message; }
+  reflecting = false; draw();
+});
 $('ab').onclick = listen; $('lock').onclick = () => { if (!playing) $('lock').classList.add('up'); };
 $('playBtn').onclick = play; $('resetBtn').onclick = () => { if (!busy && !playing) reset(); };
 $('tabs').onclick = e => { const b = e.target.closest('[data-f]'); if (!b || busy || playing) return; cur = b.dataset.f; found = null; const f = folder(cur); panel = cur === 'now' && g.events[0] ? { steps: g.events[0] } : f && f.status === 'planned' && f.event ? { steps: f.event } : null; seen.clear(); draw(); };

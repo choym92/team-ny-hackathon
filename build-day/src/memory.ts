@@ -33,7 +33,7 @@ export function readMemory(): Lesson[] {
   return out;
 }
 
-function writeMemory(all: Lesson[]) {
+export function writeMemory(all: Lesson[]) {
   const lines = [
     "# What Vera has learned about you",
     "",
