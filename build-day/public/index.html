@@ -110,6 +110,15 @@ button.n:hover { border-color: var(--ink); }
 .loop { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .loop span { background: var(--soft); border-radius: 7px; padding: 6px 10px; font-size: 13px; font-weight: 500; }
 .loop span.on { background: var(--green-bg); color: #00643e; } .loop i { color: var(--ink-2); font-style: normal; }
+.fx { display: grid; grid-template-columns: 240px 1fr; gap: 14px; height: 100%; min-height: 470px; }
+.fx-side { background: var(--soft); border-radius: 12px; padding: 10px; overflow: auto; font-size: 14px; }
+.fx-side summary { cursor: pointer; font-weight: 700; padding: 5px 4px; } .fx-dir { margin-left: 12px; } .fx-dir summary { font-weight: 500; }
+.fx-file { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 5px 8px 5px 22px; border-radius: 6px; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fx-file:hover { background: #fff; } .fx-file.on { background: var(--ink); color: #fff; } .fx-file.hot:not(.on) { background: #fff6cc; }
+.fx-main { display: flex; flex-direction: column; border: 1.5px solid var(--line); border-radius: 12px; overflow: hidden; background: #fff; }
+.fx-head { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--line); font-size: 14px; } .fx-head span { flex: 1; color: var(--ink-2); font-size: 13px; } .fx-head span.ok { color: var(--green); font-weight: 700; } .fx-head span.bad { color: #c0392b; font-weight: 700; }
+.fx-save { background: var(--ink); color: #fff; border: 0; border-radius: 8px; padding: 7px 16px; font-weight: 700; }
+#fxText { flex: 1; border: 0; resize: none; padding: 16px 18px; font: 14.5px/1.6 ui-monospace, "SF Mono", Menlo, monospace; outline: none; min-height: 400px; }
 .reflect { margin-left: 12px; vertical-align: 3px; background: var(--ink); color: #fff; border: 0; border-radius: 8px; padding: 6px 12px; font-size: 13px; font-weight: 700; } .reflect:disabled { background: var(--yellow); color: var(--ink); }
 .rmsg { margin: 10px 0 0; padding: 9px 12px; border-radius: 9px; background: var(--green-bg); color: #00643e; font-size: 14px; font-weight: 500; }
 .md { margin: 10px 0 0; max-height: 96px; overflow: auto; background: var(--soft); border-radius: 9px; padding: 10px 12px; font: 12.5px/1.45 ui-monospace, "SF Mono", Menlo, monospace; white-space: pre-wrap; }
@@ -436,8 +445,8 @@ async function submit(text) {
     const r = await (live() ? serverAgent(text) : sampleAgent(text));
     run.secs = (performance.now() - run.t0) / 1000; typing.remove();
     if (r.kind === 'events') showEvents(r.events);
-    else if (r.kind === 'note') { cur = r.f.status; found = [r.file.id]; open.add(r.f.path); panel = { folder: r.f.path }; draw(r.f.path); bubble('vera', `Saved to ${r.f.title}.${r.file.people.length ? `\nPeople: ${r.file.people.join(', ')}` : ''}${r.file.follow_ups.length ? `\nFollow up: ${r.file.follow_ups.join(', ')}` : ''}`); }
-    else if (r.kind === 'recall') { const x = r.hits[0]; if (x) { cur = x.folder.status; found = r.hits.map(h => h.id); open.add(x.folder.path); } panel = { say: r.answer }; draw(); if (x) { const n = document.querySelector('.file.found'); if (n) n.scrollIntoView({ block: 'nearest' }); } bubble('vera', r.answer + (x && x.text !== r.answer ? `\n\n“${short(x.text, 140)}”` : '')); }
+    else if (r.kind === 'note') { cur = 'memory'; found = [r.file.id]; recent.add(r.file.id); open.add(r.f.path); panel = { folder: r.f.path }; draw(r.f.path); bubble('vera', `Saved to ${r.f.title}.${r.file.people.length ? `\nPeople: ${r.file.people.join(', ')}` : ''}${r.file.follow_ups.length ? `\nFollow up: ${r.file.follow_ups.join(', ')}` : ''}`); }
+    else if (r.kind === 'recall') { const x = r.hits[0]; if (x) { cur = 'memory'; found = r.hits.map(h => h.id); r.hits.forEach(h => recent.add(h.id)); open.add(x.folder.path); } panel = { say: r.answer }; draw(); if (x) { const n = document.querySelector('.file.found'); if (n) n.scrollIntoView({ block: 'nearest' }); } bubble('vera', r.answer + (x && x.text !== r.answer ? `\n\n“${short(x.text, 140)}”` : '')); }
     else { panel = { say: r.text }; draw(); bubble('vera', r.text); }
     if (run.live && lastUse.learned.length) { const l = document.createElement('div'); l.className = 'learn'; l.textContent = 'Vera learned: ' + lastUse.learned.join('; '); $('thread').append(l); bottom(); }
   } catch (e) { typing.remove(); if (g) g.searches.forEach(s => s.wait = false); panel = { say: e.message }; draw(); bubble('vera', e.message + ' Your saved notes still work.'); }
@@ -478,8 +487,9 @@ function draw(flashPath) {
   const scope = TREES.includes(cur) ? cur : folder(cur) ? folder(cur).status : cur;
   const tab = (h2, id, label) => `<div><h2>${h2}</h2><div class="set"><button class="tab ${scope === id ? 'cur' : ''} ${flashPath && folder(flashPath) && folder(flashPath).status === id ? 'fresh' : ''}" data-f="${id}">${label}</button></div></div>`;
   const count = st => { const l = kb.filter(f => f.status === st); return l.length ? `${l.length} ${l.length === 1 ? 'folder' : 'folders'}` : 'None yet'; };
-  $('tabs').innerHTML = (g ? tab('Search', 'now', g.events.length ? 'Latest results' : 'Searching now') : '') + tab('Planned', 'planned', count('planned')) + tab('Been to', 'been', count('been')) + tab('Ideas', 'idea', count('idea')) + tab('Memory', 'memory', `${lessons.length} ${lessons.length === 1 ? 'lesson' : 'lessons'}`);
+  $('tabs').innerHTML = (g ? tab('Search', 'now', g.events.length ? 'Latest results' : 'Searching now') : '') + tab('Planned', 'planned', count('planned')) + tab('Ideas', 'idea', count('idea')) + `<div><h2>Memory</h2><div class="set"><button class="tab ${cur === 'memory' || scope === 'been' ? 'cur' : ''}" data-f="memory">Graph</button><button class="tab ${cur === 'files' ? 'cur' : ''}" data-f="files">Files</button></div></div>`;
   if (TREES.includes(cur)) { drawTree(cur); drawPanel(null, null); return; }
+  if (cur === 'files') { drawFiles(); $('next').innerHTML = ''; return; }
   const f = folder(cur), gr = cur === 'now' ? g : f && f.graph;
   if (!gr && !f) { $('canvas').innerHTML = `<div class="hello"><h2>Ask Vera about your city.</h2><p>Type it here, text it on the phone, or press the Action Button and speak. Vera searches the live web, fits it around your day, and remembers what you learn.</p>
     <form class="askbox" id="helloForm"><input id="helloIn" autocomplete="off" placeholder="What's happening near you, or something to remember…" aria-label="Ask Vera"><button>Ask</button></form>
@@ -504,33 +514,46 @@ const MEM_GROUPS = {
   lessonNew: box('#e2f3e8', '#00803a', { borderWidth: 3, font: { size: 13 }, widthConstraint: { maximum: 260 } }),
   from: box('#f7f7f8', '#e3e5e8', { font: { size: 11, color: '#5d636b' }, widthConstraint: { maximum: 260 } })
 };
-let open = new Set();   /* folders whose notes are shown; with many folders only these expand */
+let open = new Set(), recent = new Set(), editing = null;   /* folders whose notes are shown; with many folders only these expand */
 function drawTree(scope) {
   if (!window.vis) { $('canvas').innerHTML = '<p class="say">The graph library did not load.</p>'; return; }
   const N = [], E = [], hot = { color: { color: '#16181b' }, width: 2.5 }, add = (n, from, x = {}) => { N.push(n); if (from) E.push({ from, to: n.id, ...x }); };
-  if (scope === 'memory') {
-    const newL = new Set(lastUse.learned), usedL = new Set(lastUse.used);
-    add({ id: 'root', label: '<b>What Vera learned</b>\nnotes/MEMORY.md', group: 'root' });
-    lessons.forEach((l, i) => { const isNew = newL.has(l.lesson);
-      add({ id: 'l' + i, label: `${isNew ? '<b>NEW</b>  ' : ''}${clean(l.lesson)}\n<i>used in ${l.uses} later ${l.uses === 1 ? 'request' : 'requests'}</i>`, group: isNew ? 'lessonNew' : 'lesson' }, 'root', isNew || usedL.has(l.lesson) ? { color: { color: '#00803a' }, width: 2.5 } : {});
-      if (l.from) add({ id: 'w' + i, label: `from: “${clean(short(l.from, 70))}”`, group: 'from' }, 'l' + i, { dashes: true }); });
-  } else {
-    const items = kb.filter(f => f.status === scope), many = items.length > 6;
-    add({ id: 'root', label: `<b>${TREE_NAME[scope]}</b>\n${items.length} ${items.length === 1 ? 'folder' : 'folders'}`, group: 'root' });
+  const hotIds = new Set([...(found || []), ...recent]), parentOf = {};
+  const link = (from, to, x = {}) => { parentOf[to] = from; E.push({ id: from + '>' + to, from, to, ...x }); };
+  const node = (n, from, x) => { N.push(n); if (from) link(from, n.id, x); };
+  const folders = (items, root) => {
+    const many = items.length > 6;
     for (const f of items) {
-      const parts = f.path.split('/'); let parent = 'root';
-      parts.slice(0, -1).forEach((seg, i) => { const id = 'd:' + parts.slice(0, i + 1).join('/'); if (!N.some(n => n.id === id)) add({ id, label: `<b>${clean(seg)}/</b>`, group: 'dir' }, parent); parent = id; });
-      const hasFound = found && f.files.some(x => found.includes(x.id)), show = !many || open.has(f.path) || hasFound;
-      add({ id: 'f:' + f.path, label: `<b>${clean(f.title)}</b>\n${clean(parts.at(-1))}/ · ${f.files.length} ${f.files.length === 1 ? 'file' : 'files'}${show ? '' : '  ▸'}`, group: 'topic', path: f.path }, parent, hasFound ? hot : {});
+      const parts = f.path.split('/'); let parent = root;
+      parts.slice(0, -1).forEach((seg, i) => { const id = root + ':d:' + parts.slice(0, i + 1).join('/'); if (!N.some(n => n.id === id)) node({ id, label: `<b>${clean(seg)}/</b>`, group: 'dir' }, parent); parent = id; });
+      const hot = f.files.some(x => hotIds.has(x.id)), show = !many || open.has(f.path) || hot;
+      node({ id: 'f:' + f.path, label: `<b>${clean(f.title)}</b>\n${clean(parts.at(-1))}/ · ${f.files.length} ${f.files.length === 1 ? 'file' : 'files'}${show ? '' : '  ▸'}`, group: 'topic', path: f.path }, parent);
       if (!show) continue;
       for (const x of f.files) {
-        const isFound = found && found.includes(x.id);
-        add({ id: 'x:' + x.id, label: `<b>${clean(x.name)}</b>\n${clean(short(x.text, 80))}`, group: isFound ? 'found' : 'note', path: f.path }, 'f:' + f.path, isFound ? hot : {});
-        for (const who of x.people) add({ id: 'p:' + x.id + who, label: clean(who), group: 'person' }, 'x:' + x.id, { dashes: true });
+        node({ id: 'x:' + x.id, label: `<b>${clean(x.name)}</b>\n${clean(short(x.text, 80))}`, group: hotIds.has(x.id) ? 'found' : 'note', path: f.path, file: x.id }, 'f:' + f.path);
+        for (const who of x.people) node({ id: 'p:' + x.id + who, label: clean(who), group: 'person' }, 'x:' + x.id, { dashes: true });
       }
     }
-    if (!items.length) add({ id: 'none', label: 'Nothing here yet', group: 'more' }, 'root');
+  };
+  if (scope === 'memory') {
+    const newL = new Set(lastUse.learned), usedL = new Set(lastUse.used);
+    node({ id: 'root', label: '<b>Memory</b>', group: 'root' });
+    node({ id: 'mem', label: '<b>MEMORY.md</b>\nwhat Vera learned', group: 'dir' }, 'root');
+    lessons.forEach((l, i) => { const isNew = newL.has(l.lesson);
+      node({ id: 'l' + i, label: `${isNew ? '<b>NEW</b>  ' : ''}${clean(l.lesson)}\n<i>used in ${l.uses} later ${l.uses === 1 ? 'request' : 'requests'}</i>`, group: isNew ? 'lessonNew' : 'lesson' }, 'mem', isNew || usedL.has(l.lesson) ? { color: { color: '#00803a' }, width: 2.5 } : {}); });
+    for (const [st, name] of [['been', 'Been to'], ['planned', 'Planned'], ['idea', 'Ideas']]) {
+      const items = kb.filter(f => f.status === st); if (!items.length) continue;
+      node({ id: 'h:' + st, label: `<b>${name}</b>\n${items.length} ${items.length === 1 ? 'folder' : 'folders'}`, group: 'dir' }, 'root');
+      folders(items, 'h:' + st);
+    }
+  } else {
+    const items = kb.filter(f => f.status === scope);
+    node({ id: 'root', label: `<b>${TREE_NAME[scope]}</b>\n${items.length} ${items.length === 1 ? 'folder' : 'folders'}`, group: 'root' });
+    folders(items, 'root');
+    if (!items.length) node({ id: 'none', label: 'Nothing here yet', group: 'more' }, 'root');
   }
+  /* The route: every edge from the root down to a file that was just saved or used in the chat. */
+  for (const n of N) if (n.file && hotIds.has(n.file)) for (let c = n.id; parentOf[c]; c = parentOf[c]) { const e = E.find(x => x.id === parentOf[c] + '>' + c); if (e) Object.assign(e, { color: { color: '#e0a800' }, width: 4 }); }
   if (memNet) memNet.destroy();
   $('canvas').innerHTML = '<div id="memgraph"></div>';
   memNet = new vis.Network($('memgraph'), { nodes: new vis.DataSet(N), edges: new vis.DataSet(E) }, {
@@ -543,9 +566,40 @@ function drawTree(scope) {
   });
   memNet.fit(); memNet.moveTo({ position: memNet.getViewPosition(), scale: Math.min(1.1, Math.max(.95, memNet.getScale())) });
   memNet.on('click', e => { const n = N.find(x => x.id === e.nodes[0]); if (!n || !n.path) return;
-    if (n.id.startsWith('f:') && kb.filter(f => f.status === scope).length > 6) { open.has(n.path) ? open.delete(n.path) : open.add(n.path); panel = { folder: n.path }; return draw(); }
+    if (n.id.startsWith('f:') && kb.filter(f => f.status === folder(n.path).status).length > 6) { open.has(n.path) ? open.delete(n.path) : open.add(n.path); panel = { folder: n.path }; return draw(); }
+    if (n.file) { editing = { id: n.file }; cur = 'files'; return draw(); }
     panel = { folder: n.path }; drawPanel(null, null); });
 }
+/* Memory > Files: folders on the left, the open file on the right, editable in place. */
+function drawFiles() {
+  const groups = [['been', 'Been to'], ['planned', 'Planned'], ['idea', 'Ideas']];
+  if (!editing) { const x = allFiles().find(y => recent.has(y.id)); editing = x ? { id: x.id } : { mem: 1 }; }
+  const file = editing.id ? allFiles().find(y => y.id === editing.id) : null;
+  if (editing.id && !file) editing = { mem: 1 };
+  const side = `<div class="fx-side"><button class="fx-file ${editing.mem ? 'on' : ''}" data-edit-mem>MEMORY.md</button>${groups.map(([st, name]) => { const items = kb.filter(f => f.status === st); return items.length ? `<details open><summary>${name}</summary>${items.map(f => `<details ${file && file.folder.path === f.path ? 'open' : ''} class="fx-dir"><summary>${esc(f.path.split('/').at(-1))}/</summary>${f.files.map(x => `<button class="fx-file ${file && file.id === x.id ? 'on' : ''} ${recent.has(x.id) ? 'hot' : ''}" data-edit="${esc(x.id)}">${esc(x.name)}</button>`).join('')}</details>`).join('')}</details>` : ''; }).join('')}</div>`;
+  const title = editing.mem ? 'notes/MEMORY.md' : `${file.folder.path}/${file.name}`;
+  const text = editing.mem ? memoryMd : file.text;
+  $('canvas').innerHTML = `<div class="fx">${side}<div class="fx-main"><div class="fx-head"><b>${esc(title)}</b><span id="fxMsg">${editing.mem ? 'Vera reads this before every request' : file.people.length ? 'People: ' + esc(file.people.join(', ')) : ''}</span><button class="fx-save" data-save>Save</button></div><textarea id="fxText" spellcheck="true">${esc(text)}</textarea></div></div>`;
+}
+async function saveEdit() {
+  const t = $('fxText').value, msg = $('fxMsg');
+  try {
+    if (editing.mem) {
+      if (!serverUp) throw new Error('needs the live server');
+      const r = await (await fetch('/api/memory', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ markdown: t }) })).json();
+      if (r.error) throw new Error(r.error); lessons = r.lessons; memoryMd = r.markdown;
+    } else {
+      for (const f of kb) for (const x of f.files) if (x.id === editing.id) { x.text = t; if (x.serverId && serverUp) { const r = await (await fetch('/api/notes/' + encodeURIComponent(x.serverId), { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: t }) })).json(); if (r.error) throw new Error(r.error); } }
+      persist(); recent.add(editing.id);
+    }
+    msg.textContent = 'Saved'; msg.className = 'ok';
+  } catch (err) { msg.textContent = 'Not saved: ' + err.message; msg.className = 'bad'; }
+}
+$('canvas').addEventListener('click', e => {
+  const ed = e.target.closest('[data-edit]'); if (ed) { editing = { id: ed.dataset.edit }; return drawFiles(); }
+  if (e.target.closest('[data-edit-mem]')) { editing = { mem: 1 }; return drawFiles(); }
+  if (e.target.closest('[data-save]')) saveEdit();
+});
 const short = (t, k) => (String(t).length > k ? String(t).slice(0, k - 1) + '…' : String(t));
 
 /* A small live copy of the search map, inside the chat. */

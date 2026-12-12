@@ -4,9 +4,9 @@ import express from "express";
 import { fileURLToPath } from "node:url";
 import { ask } from "./agent.js";
 import { loadCalendar } from "./calendar.js";
-import { memoryMarkdown, readMemory } from "./memory.js";
+import { memoryMarkdown, readMemory, saveMemoryMarkdown } from "./memory.js";
 import { reflect } from "./reflect.js";
-import { readIndex, readNote } from "./notes.js";
+import { readIndex, readNote, writeNoteBody } from "./notes.js";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 config({ path: [`${root}.env`, `${root}../.env`], quiet: true });
@@ -75,6 +75,19 @@ app.get("/api/notes/:id", (req, res) => {
   const note = readNote(req.params.id);
   if (!note) return void res.status(404).json({ error: "No such note" });
   res.json(note);
+});
+
+app.put("/api/notes/:id", (req, res) => {
+  const text = typeof req.body?.text === "string" ? req.body.text.slice(0, 20000) : null;
+  if (text === null) return void res.status(400).json({ error: "Send text" });
+  if (!writeNoteBody(req.params.id, text)) return void res.status(404).json({ error: "No such note" });
+  res.json({ ok: true });
+});
+
+app.put("/api/memory", (req, res) => {
+  const md = typeof req.body?.markdown === "string" ? req.body.markdown.slice(0, 20000) : null;
+  if (md === null) return void res.status(400).json({ error: "Send markdown" });
+  res.json({ lessons: saveMemoryMarkdown(md), markdown: memoryMarkdown() });
 });
 
 const port = Number(process.env.PORT ?? 3000);

@@ -64,3 +64,9 @@ export function updateMemory(used: Lesson[], learned: string[], from: string, no
   writeMemory(kept);
   return kept;
 }
+
+// An edit from the page: the person's own version of the file.
+export function saveMemoryMarkdown(md: string): Lesson[] {
+  writeFileSync(FILE, md.endsWith("\n") ? md : `${md}\n`);
+  return readMemory();
+}

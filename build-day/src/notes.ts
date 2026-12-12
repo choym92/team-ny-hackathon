@@ -95,3 +95,13 @@ export function keywordSearch(keywords: string[]) {
     .filter(({ entry, text }) => pattern.test(text) || pattern.test(entry.summary))
     .map(({ entry, text }) => ({ ...entry, text: text.split("---").slice(2).join("---").trim() }));
 }
+
+// An edit from the page: keep the note's front matter, replace its body.
+export function writeNoteBody(id: string, body: string): boolean {
+  const entry = readIndex().find((e) => e.id === id);
+  if (!entry) return false;
+  const file = join(NOTES_DIR, entry.folder, `${entry.id}.md`);
+  const front = readFileSync(file, "utf8").match(/^---[\s\S]*?---\s*/)?.[0] ?? "";
+  writeFileSync(file, `${front}${body.trim()}\n`);
+  return true;
+}
