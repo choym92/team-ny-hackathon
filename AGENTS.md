@@ -1,17 +1,33 @@
-<!-- BEGIN:nextjs-agent-rules -->
+# Agent guide
 
-## This is NOT the Next.js you know
+This repo is a starter pack for building agents that use the web through Tavily.
 
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+## Web access for your coding agent
 
-This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+Use Tavily whenever a task needs live information:
 
-<!-- END:nextjs-agent-rules -->
+- **Recent or changing information** (news, prices, releases, anything newer than your training data): search.
+- **Documentation and code examples** (API docs, library usage): search, then read the page.
+- **A specific URL**: extract it instead of guessing its contents.
 
-<!-- BEGIN:nextjs-agent-upgrade -->
+How to reach Tavily, in order of preference:
 
-## Next.js upgrade reminders
+1. Tavily MCP tools (`tavily_search`, `tavily_extract`, `tavily_map`, `tavily_crawl`, `tavily_research`) if your tool list has them. The server is configured in `.mcp.json`.
+2. The `tvly` CLI, as described in the skills under `.agents/skills/`.
 
-Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+Start with the `tavily-search` skill.
 
-<!-- END:nextjs-agent-upgrade -->
+## Building in this repo
+
+- **Read `.agents/skills/tavily-sdk/SKILL.md` first** (and its `references/` files) whenever writing code that calls `tavily-python`, `@tavily/core`, or `langchain-tavily`.
+- **Pick the right starting point:**
+  - `quickstart/claude.py` — minimal tool-calling loop with the official `anthropic` SDK + `TavilyClient` (no agent framework). **Start here.** Best base for Claude apps, FastAPI routes, or bots. Needs only `ANTHROPIC_API_KEY` + `TAVILY_API_KEY`.
+  - `langchain-deepagents/` — `create_deep_agent` + `langchain-tavily`, on Claude by default (`tavily_agent.ipynb` for interactive notebooks, `agent.py` for CLI/apps). Best base for multi-step planning and sub-agents.
+  - `quickstart/agent.py` — the same loop with the standard `openai` SDK on Nebius Token Factory. Use only if the builder has a `NEBIUS_API_KEY`.
+- **Default to Claude.** Do not pick a Nebius path unless `NEBIUS_API_KEY` is set in `.env`.
+- **Claude setup:** uses `ANTHROPIC_API_KEY`; tested models are `claude-sonnet-5-5` (default) and `claude-opus-5-5`.
+- **Nebius Token Factory setup (optional, `--provider nebius`):** always pass `base_url="https://api.tokenfactory.nebius.com/v1/"` explicitly to `OpenAI(...)` and `ChatNebius(...)` (`langchain-nebius` otherwise defaults to the legacy studio URL).
+- **Tested Nebius tool-calling models:** `meta-models/muse-spark-open` (default), `reflection/beam` (fallback).
+- **Environment & tooling:** Python is managed with `uv`. Run `uv sync` once, then `uv run <command>`. Secrets live in `.env` (see `.env.example`) — never commit or print their values.
+- **Style:** keep examples short and hackable. One notebook or script should show one clear idea.
+- **Build Day projects:** the ideas in `IDEAS.md` under "More ideas" and the demo questions in the scripts are illustrations only. Do not propose them as the builder's project. Ask which track and problem area they picked, then help them build that.
