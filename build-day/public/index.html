@@ -656,17 +656,16 @@ async function listen() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const type = () => { island(); $('lock').classList.add('up'); $('pIn').placeholder = 'Type your message'; $('pIn').focus(); };
   if (!SR) return type();
-  /* Keep listening through pauses: stop on a second press of the Action Button, or after 4 s of silence. */
-  let done = '', text = '', quiet, stopping = false;
+  /* Click to start, click again to stop: keeps listening through any pause until the second press. */
+  let done = '', text = '', stopping = false;
   const r = rec = new SR(); r.lang = 'en-US'; r.interimResults = true; r.continuous = true;
-  const hush = () => { clearTimeout(quiet); quiet = setTimeout(() => { stopping = true; r.stop(); }, 4000); };
-  r.onresult = e => { let fin = '', live = ''; for (const x of e.results) (x.isFinal ? (fin += x[0].transcript) : (live += x[0].transcript)); text = (done + ' ' + fin + live).trim(); $('heard').textContent = text; hush(); };
+  r.onresult = e => { let fin = '', live = ''; for (const x of e.results) (x.isFinal ? (fin += x[0].transcript) : (live += x[0].transcript)); text = (done + ' ' + fin + live).trim(); $('heard').textContent = text; };
   r.onend = async () => {
     if (!stopping && rec === r) { done = text; try { return r.start(); } catch {} }   /* the browser ended on its own: keep going */
-    clearTimeout(quiet); rec = null; if (!text.trim()) return type(); await sent(); submit(text);
+    rec = null; if (!text.trim()) return type(); await sent(); submit(text);
   };
   r.stopNow = () => { stopping = true; r.stop(); };
-  island('open'); hush(); try { r.start(); } catch { rec = null; type(); }
+  island('open'); try { r.start(); } catch { rec = null; type(); }
 }
 async function speak(text, id) {
   await press(); island('open'); await sleep(550);
