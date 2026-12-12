@@ -4,7 +4,7 @@ import express from "express";
 import { fileURLToPath } from "node:url";
 import { ask } from "./agent.js";
 import { loadCalendar } from "./calendar.js";
-import { readMemory } from "./memory.js";
+import { memoryMarkdown, readMemory } from "./memory.js";
 import { readIndex, readNote } from "./notes.js";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -13,6 +13,7 @@ config({ path: [`${root}.env`, `${root}../.env`], quiet: true });
 const app = express();
 app.use(express.json());
 app.use(express.static(`${root}public`));
+app.use("/vendor", express.static(`${root}node_modules/vis-network/standalone/umd`));
 
 // Plain JSON by default (for scripts and the iPhone Shortcut); ?stream=1 sends progress lines first.
 app.post("/api/ask", async (req, res) => {
@@ -54,7 +55,7 @@ app.get("/api/calendar", (_req, res) => {
 });
 
 app.get("/api/memory", (_req, res) => {
-  res.json(readMemory());
+  res.json({ lessons: readMemory(), markdown: memoryMarkdown() });
 });
 
 app.get("/api/notes", (_req, res) => {

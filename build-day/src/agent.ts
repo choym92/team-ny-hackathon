@@ -9,7 +9,7 @@ import { z } from "zod";
 import { eventEnd, findConflict, getSchedule } from "./calendar.js";
 import { calendarLink, gmailLink, mapLink } from "./links.js";
 import { folders, keywordSearch, readIndex, saveNote, type NoteEntry } from "./notes.js";
-import { readMemory, updateMemory, type Lesson } from "./memory.js";
+import { memoryMarkdown, readMemory, updateMemory, type Lesson } from "./memory.js";
 import { extract, search, type Receipt } from "./tavily.js";
 
 const MODEL = process.env.VERA_MODEL ?? "claude-opus-5-5";
@@ -90,7 +90,7 @@ export type AskResult = {
   note: NoteEntry | null;
   notes_found: object[];
   trace: TraceNode[];
-  memory: { used: string[]; learned: string[]; all: Lesson[] };
+  memory: { used: string[]; learned: string[]; all: Lesson[]; markdown: string };
   receipt: { tavily_searches: number; tavily_extracts: number; tavily_credits: number; search_passes: number; claude_input_tokens: number; claude_output_tokens: number; seconds: number; model: string };
 };
 
@@ -332,7 +332,7 @@ export async function ask(text: string, now: Date, progress: Progress, onNode: (
     note,
     notes_found: notesFound,
     trace,
-    memory: { used: memory.map((l) => l.lesson), learned, all },
+    memory: { used: memory.map((l) => l.lesson), learned, all, markdown: memoryMarkdown() },
     receipt: {
       tavily_searches: receipt.searches,
       tavily_extracts: receipt.extracts,

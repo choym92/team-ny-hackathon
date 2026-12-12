@@ -105,19 +105,12 @@ button.n:hover { border-color: var(--ink); }
 .folder h3 { margin: 0 2px; font-size: 13.5px; overflow-wrap: anywhere; display: flex; gap: 7px; align-items: center; }
 .file { background: #fff; border: 1.5px solid transparent; border-radius: 8px; padding: 8px 11px; font-size: 13.5px; line-height: 1.33; } .file.new { animation: pop .4s cubic-bezier(.2,1.2,.4,1) backwards, hl 2.6s ease-out; } @keyframes hl { 0%, 45% { background: #fff1ae; } }
 .file.found { border-color: var(--ink); box-shadow: 0 0 0 1.5px var(--ink); background: #fffbe6; }
-/* Memory graph and the self-improvement loop */
-.graph.mem { grid-template-columns: minmax(0, .55fr) minmax(0, .8fr) minmax(0, 1.35fr) minmax(0, 1.3fr); min-width: 760px; }
-.n.you { background: var(--ink); color: #fff; border-color: var(--ink); font-weight: 700; text-align: center; }
-.n.branch { border: 2px solid var(--ink); font-weight: 700; }
-.n.topic { cursor: pointer; } .n.topic:hover, .n.note:hover { border-color: var(--ink); }
-.n.lesson { background: var(--green-bg); border-color: #8fd0a8; }
-.n.lesson.fresh-l { border-color: var(--green); box-shadow: 0 0 0 1.5px var(--green); }
-.n.lesson em { font-style: normal; font-weight: 700; color: var(--green); font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; margin-right: 5px; }
-.n.note { cursor: pointer; font-size: 12.5px; } .n.note.found { border-color: var(--ink); box-shadow: 0 0 0 1.5px var(--ink); background: #fffbe6; }
+/* Memory graph (vis-network) and MEMORY.md */
+#memgraph { width: 100%; height: 100%; min-height: 470px; border-radius: 12px; background: radial-gradient(circle at 30% 40%, #fff 0, #f6f7f9 70%); }
 .loop { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .loop span { background: var(--soft); border-radius: 7px; padding: 6px 10px; font-size: 13px; font-weight: 500; }
-.loop span.on { background: var(--green-bg); color: #00642e; } .loop i { color: var(--ink-2); font-style: normal; }
-.loop-note { margin: 8px 0 0; font-size: 13px; color: var(--ink-2); }
+.loop span.on { background: var(--green-bg); color: #00643e; } .loop i { color: var(--ink-2); font-style: normal; }
+.md { margin: 10px 0 0; max-height: 96px; overflow: auto; background: var(--soft); border-radius: 9px; padding: 10px 12px; font: 12.5px/1.45 ui-monospace, "SF Mono", Menlo, monospace; white-space: pre-wrap; }
 /* Live mini-map in the phone chat */
 .b.mini { background: #fff; border: 1px solid var(--line); padding: 8px 9px 6px; cursor: pointer; width: 85%; white-space: normal; }
 .b.mini svg { display: block; width: 100%; height: auto; }
@@ -173,6 +166,7 @@ dialog { border: 0; border-radius: 12px; padding: 26px; width: min(480px, 92vw);
 
 
 
+<script src="/vendor/vis-network.min.js"></script>
 <script>
 'use strict';
 /* ============================================================
@@ -263,7 +257,7 @@ let cur = null;        /* path of the open folder, or 'now' for the current sear
 let g = null;          /* graph of the current search: { ask, searches, pages, events, live, secs, ... } */
 let panel = null, found = null, busy = false, playing = 0, rec = null, run = null;
 const seen = new Set();  /* node ids already drawn, so only new ones animate */
-let lessons = [], lastUse = { used: [], learned: [] };  /* what Vera has learned, from the server */
+let lessons = [], memoryMd = '', lastUse = { used: [], learned: [] }, memNet = null, memSig = '';  /* what Vera has learned, from the server */
 const persist = () => store.set('vera-kb2', JSON.stringify(kb), localStorage);
 const folder = p => kb.find(f => f.path === p);
 const allFiles = () => kb.flatMap(f => f.files.map(x => ({ ...x, folder: f })));
@@ -402,7 +396,7 @@ async function serverAgent(text) {
   }
   if (!r) throw new Error('Vera stopped before answering.');
   run.receipt = r.receipt;
-  if (r.memory) { lessons = r.memory.all; lastUse = { used: r.memory.used, learned: r.memory.learned }; }
+  if (r.memory) { lessons = r.memory.all; memoryMd = r.memory.markdown || memoryMd; lastUse = { used: r.memory.used, learned: r.memory.learned }; }
   if (r.events.length) return { kind: 'events', events: r.events.map(e => ({ title: e.title, start: nyLocal(e.start), end: nyLocal(e.end), venue: e.venue, address: e.address, price: e.price, source_url: e.source_url, prep: [] })) };
   if (r.note) { const x = kbFromServer(r.note, text); return { kind: 'note', f: x.folder, file: x }; }
   if (r.notes_found.length) return { kind: 'recall', answer: r.reply, hits: r.notes_found.map(h => kbFromServer(h, h.text)) };
@@ -440,8 +434,8 @@ async function submit(text) {
     const r = await (live() ? serverAgent(text) : sampleAgent(text));
     run.secs = (performance.now() - run.t0) / 1000; typing.remove();
     if (r.kind === 'events') showEvents(r.events);
-    else if (r.kind === 'note') { cur = 'memory'; found = [r.file.id]; panel = { folder: r.f.path }; seen.clear(); draw(r.f.path); bubble('vera', `Saved to ${r.f.title}.${r.file.people.length ? `\nPeople: ${r.file.people.join(', ')}` : ''}${r.file.follow_ups.length ? `\nFollow up: ${r.file.follow_ups.join(', ')}` : ''}`); }
-    else if (r.kind === 'recall') { const x = r.hits[0]; if (x) { cur = 'memory'; found = r.hits.map(h => h.id); } panel = { say: r.answer }; seen.clear(); draw(); if (x) { const n = document.querySelector('.file.found'); if (n) n.scrollIntoView({ block: 'nearest' }); } bubble('vera', r.answer + (x && x.text !== r.answer ? `\n\n“${x.text}”` : '')); }
+    else if (r.kind === 'note') { cur = r.f.path; found = null; panel = null; draw(r.f.path); bubble('vera', `Saved to ${r.f.title}.${r.file.people.length ? `\nPeople: ${r.file.people.join(', ')}` : ''}${r.file.follow_ups.length ? `\nFollow up: ${r.file.follow_ups.join(', ')}` : ''}`); }
+    else if (r.kind === 'recall') { const x = r.hits[0]; if (x) { cur = x.folder.path; found = r.hits.map(h => h.id); } panel = { say: r.answer }; draw(); if (x) { const n = document.querySelector('.file.found'); if (n) n.scrollIntoView({ block: 'nearest' }); } bubble('vera', r.answer + (x && x.text !== r.answer ? `\n\n“${x.text}”` : '')); }
     else { panel = { say: r.text }; draw(); bubble('vera', r.text); }
     if (run.live && lastUse.learned.length) { const l = document.createElement('div'); l.className = 'learn'; l.textContent = 'Vera learned: ' + lastUse.learned.join('; '); $('thread').append(l); bottom(); }
   } catch (e) { typing.remove(); if (g) g.searches.forEach(s => s.wait = false); panel = { say: e.message }; draw(); bubble('vera', e.message + ' Your saved notes still work.'); }
@@ -479,7 +473,8 @@ function draw(flashPath) {
   delay = 0;
   if (run && run.mini && g) run.mini.innerHTML = miniSvg(g);
   const saved = g && kb.some(f => f.graph && f.graph.ask === g.ask && f.path === cur);
-  $('tabs').innerHTML = (g ? `<div><h2>Search</h2><div class="set"><button class="tab ${cur === 'now' ? 'cur' : ''}" data-f="now">${g.events.length ? 'Latest results' : 'Searching now'}</button></div></div>` : '') + `<div><h2>Memory</h2><div class="set"><button class="tab ${cur === 'memory' ? 'cur' : ''} ${flashPath ? 'fresh' : ''}" data-f="memory">${kb.length} topics · ${lessons.length} ${lessons.length === 1 ? 'lesson' : 'lessons'} learned</button></div></div>`;
+  const set = (label, st) => { const l = kb.filter(f => f.status === st); return `<div><h2>${label}</h2><div class="set">${l.map(f => `<button class="tab ${f.path === cur ? 'cur' : ''} ${f.path === flashPath ? 'fresh' : ''}" data-f="${esc(f.path)}" title="${esc(f.title)}">${esc(f.title)}</button>`).join('') || '<span class="none">None yet</span>'}</div></div>`; };
+  $('tabs').innerHTML = (g ? `<div><h2>Search</h2><div class="set"><button class="tab ${cur === 'now' ? 'cur' : ''}" data-f="now">${g.events.length ? 'Latest results' : 'Searching now'}</button></div></div>` : '') + set('Planned', 'planned') + set('Been to', 'been') + set('Ideas', 'idea') + `<div><h2>Memory</h2><div class="set"><button class="tab ${cur === 'memory' ? 'cur' : ''}" data-f="memory">${lessons.length} ${lessons.length === 1 ? 'lesson' : 'lessons'} learned</button></div></div>`;
   if (cur === 'memory') { drawMemory(); drawPanel(null, null); return; }
   const f = folder(cur), gr = cur === 'now' ? g : f && f.graph;
   if (!gr && !f) { $('canvas').innerHTML = `<div class="hello"><h2>Ask Vera about your city.</h2><p>Type it here, text it on the phone, or press the Action Button and speak. Vera searches the live web, fits it around your day, and remembers what you learn.</p>
@@ -488,28 +483,53 @@ function draw(flashPath) {
   else drawGraph(gr, f);
   drawPanel(f, gr);
 }
-/* You -> what Vera knows (planned, been to, ideas, learned) -> topics and lessons -> notes. */
+/* Memory as a living graph: You -> planned / been to / ideas / what Vera learned -> topics -> notes -> people. */
+const clean = t => String(t ?? '').replace(/[<>]/g, '');
+const MEM_GROUPS = {
+  you: { shape: 'box', margin: 14, color: { background: '#16181b', border: '#16181b' }, font: { color: '#fff', size: 18, bold: { color: '#fff' } } },
+  hub: { shape: 'box', margin: 11, color: { background: '#fccc0a', border: '#fccc0a' }, font: { size: 15 } },
+  topic: { shape: 'box', margin: 10, borderWidth: 2, color: { background: '#fff', border: '#16181b' }, font: { size: 13 }, widthConstraint: { maximum: 190 } },
+  note: { shape: 'box', margin: 9, color: { background: '#fff', border: '#c9ced4' }, font: { size: 12 }, widthConstraint: { maximum: 220 } },
+  found: { shape: 'box', margin: 9, borderWidth: 3, color: { background: '#fffbe6', border: '#16181b' }, font: { size: 12 }, widthConstraint: { maximum: 220 } },
+  person: { shape: 'ellipse', margin: 8, color: { background: '#e3ecff', border: '#0039a6' }, font: { size: 13, color: '#0039a6' } },
+  lesson: { shape: 'box', margin: 10, color: { background: '#e2f3e8', border: '#8fd0a8' }, font: { size: 13 }, widthConstraint: { maximum: 220 } },
+  lessonNew: { shape: 'box', margin: 10, borderWidth: 3, color: { background: '#e2f3e8', border: '#00803a' }, font: { size: 13 }, widthConstraint: { maximum: 220 } }
+};
 function drawMemory() {
-  const groups = [['planned', 'Planned'], ['been', 'Been to'], ['idea', 'Ideas']].map(([st, label]) => ({ id: 'b-' + st, label, items: kb.filter(f => f.status === st) })).filter(x => x.items.length);
-  const edges = [], newL = new Set(lastUse.learned), usedL = new Set(lastUse.used);
-  const branches = groups.map(x => `<div class="n branch${fresh('m' + x.id)}" data-n="${x.id}">${esc(x.label)}<small>${x.items.length} ${x.items.length === 1 ? 'topic' : 'topics'}</small></div>`);
-  if (lessons.length) branches.push(`<div class="n branch${fresh('mb-learned')}" data-n="b-learned">What Vera learned<small>Used in every new search</small></div>`);
-  let topics = '', notes = '';
-  groups.forEach(x => { edges.push(['you', x.id, '']); x.items.forEach((f, i) => {
-    const id = 't-' + x.id + i, hot = f.files.some(y => found && found.includes(y.id)) || (panel && panel.folder === f.path);
-    edges.push([x.id, id, hot ? 'hot' : '']);
-    topics += `<div class="n topic ${panel && panel.folder === f.path ? 'sel' : ''}${fresh('m' + f.path)}" data-n="${id}" data-mf="${esc(f.path)}">${esc(f.title)}<small>${esc(f.path)} · ${f.files.length} ${f.files.length === 1 ? 'file' : 'files'}</small></div>`;
-    f.files.slice(-3).forEach(y => { const nid = 'f-' + y.id, isFound = found && found.includes(y.id); edges.push([id, nid, isFound ? 'hot' : '']);
-      notes += `<div class="n note ${isFound ? 'found' : ''}${fresh('m' + y.id)}" data-n="${nid}" data-mf="${esc(f.path)}">${esc(y.name)}<small>${esc([...y.people, ...y.tags.slice(0, 2)].join(' · ') || y.kind)}</small></div>`; });
-  }); });
-  if (lessons.length) { edges.push(['you', 'b-learned', newL.size ? 'hot' : '']); lessons.forEach((l, i) => { const id = 'l-' + i, isNew = newL.has(l.lesson);
-    edges.push(['b-learned', id, isNew || usedL.has(l.lesson) ? 'hot' : '']);
-    topics += `<div class="n lesson ${isNew ? 'fresh-l' : ''}${fresh('ml' + l.lesson)}" data-n="${id}">${isNew ? '<em>New</em>' : ''}${esc(l.lesson)}<small>${l.uses ? `Used in ${l.uses} later ${l.uses === 1 ? 'request' : 'requests'}` : 'Learned from: “' + esc(short(l.from, 40)) + '”'}</small></div>`; }); }
-  $('canvas').innerHTML = `<div class="graph mem"><svg></svg>
-    <div class="ch">You</div><div class="ch">Memory<small>Filed automatically</small></div><div class="ch">Topics and lessons<small>${lessons.length} learned</small></div><div class="ch">Notes<small>Your exact words</small></div>
-    <div class="col"><div class="n you${fresh('m-you')}" data-n="you">You</div></div>
-    <div class="col">${branches.join('')}</div><div class="col">${topics}</div><div class="col">${notes}</div></div>`;
-  wires(edges);
+  if (!window.vis) { $('canvas').innerHTML = '<p class="say">The graph library did not load.</p>'; return; }
+  const N = [], E = [], newL = new Set(lastUse.learned), usedL = new Set(lastUse.used), hot = { color: '#16181b', width: 2.5 };
+  N.push({ id: 'you', label: '<b>You</b>', group: 'you' });
+  for (const [st, label] of [['planned', 'Planned'], ['been', 'Been to'], ['idea', 'Ideas']]) {
+    const items = kb.filter(f => f.status === st); if (!items.length) continue;
+    N.push({ id: 'h-' + st, label: `<b>${label}</b>`, group: 'hub' }); E.push({ from: 'you', to: 'h-' + st });
+    for (const f of items) {
+      N.push({ id: 'f:' + f.path, label: `<b>${clean(f.title)}</b>\n${clean(f.path)}`, group: 'topic', path: f.path }); E.push({ from: 'h-' + st, to: 'f:' + f.path });
+      for (const x of f.files) {
+        const isFound = found && found.includes(x.id);
+        N.push({ id: 'x:' + x.id, label: `<b>${clean(x.name)}</b>\n${clean(short(x.text, 90))}`, group: isFound ? 'found' : 'note', path: f.path }); E.push({ from: 'f:' + f.path, to: 'x:' + x.id, ...(isFound ? { color: hot, width: 2.5 } : {}) });
+        for (const who of x.people) { const pid = 'p:' + who.toLowerCase(); if (!N.some(n => n.id === pid)) N.push({ id: pid, label: clean(who), group: 'person' }); E.push({ from: 'x:' + x.id, to: pid, dashes: true }); }
+      }
+    }
+  }
+  if (lessons.length) {
+    N.push({ id: 'h-learned', label: '<b>What Vera learned</b>\nnotes/MEMORY.md', group: 'hub', md: 1 }); E.push({ from: 'you', to: 'h-learned' });
+    lessons.forEach((l, i) => { const isNew = newL.has(l.lesson);
+      N.push({ id: 'l' + i, label: `${isNew ? '<b>NEW</b>  ' : ''}${clean(l.lesson)}\n<i>used in ${l.uses} later ${l.uses === 1 ? 'request' : 'requests'}</i>`, group: isNew ? 'lessonNew' : 'lesson', md: 1 });
+      E.push({ from: 'h-learned', to: 'l' + i, ...(isNew || usedL.has(l.lesson) ? { color: { color: '#00803a' }, width: 2.5 } : {}) }); });
+  }
+  const sig = JSON.stringify([N, E]);
+  if (memNet && sig === memSig && $('memgraph')) return;
+  memSig = sig; if (memNet) memNet.destroy();
+  $('canvas').innerHTML = '<div id="memgraph"></div>';
+  memNet = new vis.Network($('memgraph'), { nodes: new vis.DataSet(N), edges: new vis.DataSet(E) }, {
+    groups: MEM_GROUPS,
+    nodes: { shapeProperties: { borderRadius: 9 }, font: { face: 'Inter, -apple-system, BlinkMacSystemFont, sans-serif', color: '#16181b', multi: 'html', bold: { size: 14 } }, shadow: { enabled: true, color: 'rgba(0,0,0,.08)', size: 8, x: 0, y: 2 } },
+    edges: { color: { color: '#b5bac1', highlight: '#16181b', hover: '#16181b' }, width: 1.5, smooth: { type: 'continuous' } },
+    physics: { solver: 'barnesHut', barnesHut: { gravitationalConstant: -2600, centralGravity: .35, springLength: 85, springConstant: .05, avoidOverlap: .35 }, stabilization: { iterations: 300 } },
+    interaction: { hover: true, dragView: true, zoomView: true }
+  });
+  memNet.once('stabilizationIterationsDone', () => { memNet.fit({ animation: false }); if (memNet.getScale() < .82) memNet.moveTo({ position: memNet.getPosition('you'), scale: .82 }); });
+  memNet.on('click', e => { const n = N.find(x => x.id === e.nodes[0]); panel = n && n.path ? { folder: n.path } : null; drawPanel(null, null); });
 }
 const short = (t, k) => (String(t).length > k ? String(t).slice(0, k - 1) + '…' : String(t));
 
@@ -593,7 +613,7 @@ function drawPanel(f, gr) {
   let h = '';
   if (panel && panel.say) h = `<section class="next"><p class="say">${esc(panel.say)}</p></section>`;
   else if (panel && panel.folder && folder(panel.folder)) h = `<section class="next">${folderHtml(folder(panel.folder))}</section>`;
-  else if (cur === 'memory') { const u = lastUse; h = `<section class="next"><h2>How Vera gets better<span>${lessons.length} ${lessons.length === 1 ? 'lesson' : 'lessons'} kept</span></h2><div class="loop"><span class="${u.used.length ? 'on' : ''}">Recall what it learned</span><i>→</i><span>Search with Tavily</span><i>→</i><span>Fit to your calendar</span><i>→</i><span>Plan</span><i>→</i><span>File your notes</span><i>→</i><span class="${u.learned.length ? 'on' : ''}">Learn something new</span><i>↺</i></div><p class="loop-note">${u.used.length || u.learned.length ? `Last request used ${u.used.length} ${u.used.length === 1 ? 'lesson' : 'lessons'} and learned ${u.learned.length} new.` : 'Each request starts from what Vera has learned so far, and adds to it.'} Lessons live in notes/_memory.json.</p></section>`; }
+  else if (cur === 'memory') { const u = lastUse; h = `<section class="next"><h2>How Vera gets better<span>${u.used.length || u.learned.length ? `Last request used ${u.used.length} ${u.used.length === 1 ? 'lesson' : 'lessons'}, learned ${u.learned.length} new` : 'Drag the graph. Click a topic or note to open it.'}</span></h2><div class="loop"><span class="${u.used.length ? 'on' : ''}">Read MEMORY.md</span><i>→</i><span>Search with Tavily</span><i>→</i><span>Fit to your calendar</span><i>→</i><span>Plan</span><i>→</i><span>File your notes</span><i>→</i><span class="${u.learned.length ? 'on' : ''}">Write new lessons to MEMORY.md</span><i>↺</i></div>${memoryMd ? `<pre class="md">${esc(memoryMd)}</pre>` : ''}</section>`; }
   else if (panel && panel.page != null && gr && gr.pages[panel.page]) { const p = gr.pages[panel.page]; h = `<section class="next detail"><h2>${esc(p.title)}</h2><p>${esc(p.content)}</p><div class="r"><a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">Open ${esc(dom(p.url))}</a></div></section>`; }
   else if (panel && panel.steps) h = `<section class="next"><h2>To make it happen${run && run.live && g && g.secs ? `<span>Question to plan in ${g.secs.toFixed(0)} seconds</span>` : ''}</h2><div class="steps">${steps(panel.steps).map(s => `<div class="step ${s.warn ? 'warn' : ''}"><b>${esc(s.t)}</b><p>${esc(s.p)}</p>${s.u ? `<a href="${esc(s.u)}" target="_blank" rel="noopener noreferrer">${esc(s.a)}</a>` : ''}</div>`).join('')}</div></section>`;
   $('next').innerHTML = h;
@@ -673,7 +693,7 @@ drawMode(); clock(); setInterval(clock, 20000); draw();
     const cal = await (await fetch('/api/calendar')).json();
     CAL.splice(0, CAL.length, ...cal.map(c => ({ title: c.title, who: c.with || null, what: c.title.split(/ with /i)[0].toLowerCase(), email: c.email || '', start: nyLocal(c.start), end: nyLocal(c.end) })));
     serverUp = true;
-    lessons = await (await fetch('/api/memory')).json();
+    { const m = await (await fetch('/api/memory')).json(); lessons = m.lessons; memoryMd = m.markdown; }
     for (const n of await (await fetch('/api/notes')).json()) { const d = await (await fetch('/api/notes/' + encodeURIComponent(n.id))).json(); kbFromServer(d.entry, d.text); }
   } catch {}
   drawMode(); draw();
