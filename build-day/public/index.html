@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vera NYC</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="sign">
+  <div class="sign-inner">
+    <h1>Vera NYC</h1>
+    <p>Find it, fit it in, remember it</p>
+  </div>
+</header>
+<main>
+  <section class="work">
+    <form id="ask">
+      <label for="text">What's on your mind?</label>
+      <div class="field">
+        <textarea id="text" rows="2" placeholder="Ask about tonight, or tell me what to remember" autofocus></textarea>
+        <button id="go" type="submit">Ask</button>
+      </div>
+    </form>
+    <p id="setup" class="alert" hidden></p>
+    <div id="examples" class="examples"></div>
+    <div id="progress" class="progress" role="status" hidden></div>
+    <div id="answer" hidden>
+      <p id="reply" class="reply"></p>
+      <div id="note"></div>
+      <div id="events"></div>
+      <p id="receipt" class="receipt"></p>
+    </div>
+  </section>
+  <aside>
+    <section>
+      <h2>Your week <span class="tag">Sample calendar</span></h2>
+      <ul id="calendar" class="cal"></ul>
+    </section>
+    <section>
+      <h2>Your notes</h2>
+      <div id="notes"></div>
+    </section>
+  </aside>
+</main>
+<dialog id="reader"><article id="reader-body"></article><form method="dialog"><button class="quiet">Close</button></form></dialog>
+<script src="app.js"></script>
+</body>
+</html>
