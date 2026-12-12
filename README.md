@@ -12,8 +12,20 @@
 ## Run it
 
 ```bash
-# TBD: setup + run steps
+npm install
+cp .env.example .env.local   # then fill in ANTHROPIC_API_KEY and TAVILY_API_KEY (ask Paul for the Tavily key)
+npm run dev                  # http://localhost:3000
 ```
+
+## How it works
+
+- `lib/agent.ts`: Claude (`claude-opus-5-5`) runs a tool-calling loop with two Tavily tools,
+  `tavily_search` (live web/news search) and `tavily_extract` (read full pages). Claude decides
+  what to search. Each question is capped at 8 Tavily calls to protect credits.
+- `app/api/ask/route.ts`: streams each search, the sources and the final answer to the browser.
+- `app/page.tsx`: shows the live research log, the answer with an "as of" timestamp, and sources.
+
+To build an idea on top of this, change `SYSTEM` in `lib/agent.ts` and the UI in `app/page.tsx`.
 
 ## Rules for the day
 
