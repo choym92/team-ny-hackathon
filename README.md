@@ -6,7 +6,8 @@
 
 | Name | GitHub | Role |
 |------|--------|------|
-| Paul Cho | @choym92 | |
+| Paul Cho | [@choym92](https://github.com/choym92) | |
+| Ben Cole | [@BenCole-1](https://github.com/BenCole-1) | |
 
 ## Run it
 
