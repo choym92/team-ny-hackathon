@@ -106,6 +106,7 @@ button.n:hover { border-color: var(--ink); }
 .file { background: #fff; border: 1.5px solid transparent; border-radius: 8px; padding: 8px 11px; font-size: 13.5px; line-height: 1.33; } .file.new { animation: pop .4s cubic-bezier(.2,1.2,.4,1) backwards, hl 2.6s ease-out; } @keyframes hl { 0%, 45% { background: #fff1ae; } }
 .file.found { border-color: var(--ink); box-shadow: 0 0 0 1.5px var(--ink); background: #fffbe6; }
 /* Memory graph (vis-network) and MEMORY.md */
+.litq { display: inline-block; margin: 0 0 8px; background: var(--yellow); border-radius: 8px; padding: 6px 12px; font-size: 14px; font-weight: 600; }
 #memgraph { width: 100%; height: 100%; min-height: 470px; border-radius: 12px; background: radial-gradient(circle at 30% 40%, #fff 0, #f6f7f9 70%); }
 .loop { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .loop span { background: var(--soft); border-radius: 7px; padding: 6px 10px; font-size: 13px; font-weight: 500; }
@@ -435,7 +436,7 @@ function startGraph(ask, isLive) { g = { ask, live: isLive, searches: [], pages:
    ============================================================ */
 async function submit(text) {
   text = text.trim(); if (!text || busy) return;
-  busy = true; $('pIn').value = ''; $('lock').classList.add('up'); dropQuick(); bubble('me', text);
+  busy = true; $('pIn').value = ''; $('lock').classList.add('up'); dropQuick(); bubble('me', text); lit = relate(text);
   const isCmd = text.length < 60 && g && g.events.length;
   const wantsPlan = isCmd && /\bplan (it|this|that)\b/i.test(text), wantsSave = isCmd && /\bsave (it|this|that|the (research|source|details))\b/i.test(text);
   if (wantsPlan || wantsSave) { await sleep(450); coordinate(wantsPlan, wantsSave); busy = false; return; }
@@ -487,7 +488,7 @@ function draw(flashPath) {
   const scope = TREES.includes(cur) ? cur : folder(cur) ? folder(cur).status : cur;
   const tab = (h2, id, label) => `<div><h2>${h2}</h2><div class="set"><button class="tab ${scope === id ? 'cur' : ''} ${flashPath && folder(flashPath) && folder(flashPath).status === id ? 'fresh' : ''}" data-f="${id}">${label}</button></div></div>`;
   const count = st => { const l = kb.filter(f => f.status === st); return l.length ? `${l.length} ${l.length === 1 ? 'folder' : 'folders'}` : 'None yet'; };
-  $('tabs').innerHTML = (g ? tab('Search', 'now', g.events.length ? 'Latest results' : 'Searching now') : '') + tab('Planned', 'planned', count('planned')) + tab('Ideas', 'idea', count('idea')) + `<div><h2>Memory</h2><div class="set"><button class="tab ${cur === 'memory' || scope === 'been' ? 'cur' : ''}" data-f="memory">Graph</button><button class="tab ${cur === 'files' ? 'cur' : ''}" data-f="files">Files</button></div></div>`;
+  $('tabs').innerHTML = (g ? tab('Search', 'now', g.events.length ? 'Latest results' : 'Searching now') : '') + tab('Planned', 'planned', count('planned')) + tab('Ideas', 'idea', count('idea')) + `<div><h2>Memory</h2><div class="set"><button class="tab ${cur === 'memory' || scope === 'been' ? 'cur' : ''}" data-f="memory">Graph${lit.files.size + lit.people.size + lit.lessons.size ? ` · ${lit.files.size + lit.people.size + lit.lessons.size} lit` : ''}</button><button class="tab ${cur === 'files' ? 'cur' : ''}" data-f="files">Files</button></div></div>`;
   if (TREES.includes(cur)) { drawTree(cur); drawPanel(null, null); return; }
   if (cur === 'files') { drawFiles(); $('next').innerHTML = ''; return; }
   const f = folder(cur), gr = cur === 'now' ? g : f && f.graph;
@@ -510,15 +511,31 @@ const MEM_GROUPS = {
   found: box('#fffbe6', '#16181b', { borderWidth: 3, font: { size: 12 }, widthConstraint: { maximum: 240 } }),
   more: box('#f2f3f5', '#f2f3f5', { font: { size: 12, color: '#5d636b' } }),
   person: { shape: 'ellipse', margin: 7, color: { background: '#e3ecff', border: '#0039a6' }, font: { size: 13, color: '#0039a6' } },
+  personLit: { shape: 'ellipse', margin: 9, borderWidth: 3, color: { background: '#fccc0a', border: '#16181b' }, font: { size: 15, color: '#16181b', bold: { size: 15 } } },
+  lessonLit: box('#fff6cc', '#16181b', { borderWidth: 3, font: { size: 13 }, widthConstraint: { maximum: 260 } }),
   lesson: box('#e2f3e8', '#8fd0a8', { font: { size: 13 }, widthConstraint: { maximum: 260 } }),
   lessonNew: box('#e2f3e8', '#00803a', { borderWidth: 3, font: { size: 13 }, widthConstraint: { maximum: 260 } }),
   from: box('#f7f7f8', '#e3e5e8', { font: { size: 11, color: '#5d636b' }, widthConstraint: { maximum: 260 } })
 };
-let open = new Set(), recent = new Set(), editing = null;   /* folders whose notes are shown; with many folders only these expand */
+let open = new Set(), recent = new Set(), editing = null, lit = { files: new Set(), people: new Set(), lessons: new Set(), q: '' };
+const STOP = new Set('what whats who did the and about with this that week have happening there where when which tell find any things some need want look into from your mine for are was were can you out get its event events today tonight tomorrow things thing going'.split(' '));
+const stems = t => new Set((String(t).toLowerCase().match(/[a-z]{3,}/g) || []).filter(w => !STOP.has(w)).map(w => w.slice(0, 5)));
+/* Light up memory for a question: notes, people and lessons that share a word stem with it ("agents" ~ "agentic"),
+   then the people in those notes and the notes about those people. */
+function relate(q) {
+  const qs = stems(q), hit = t => [...stems(t)].some(w => qs.has(w)), out = { files: new Set(), people: new Set(), lessons: new Set(), q };
+  for (const x of allFiles()) {
+    const named = x.people.filter(p => qs.has(p.toLowerCase().slice(0, 5)));
+    if (named.length || hit([x.name, x.text, x.tags.join(' '), x.folder.title].join(' '))) { out.files.add(x.id); x.people.forEach(p => out.people.add(p.toLowerCase())); }
+  }
+  for (const x of allFiles()) if (x.people.some(p => out.people.has(p.toLowerCase()))) out.files.add(x.id);
+  lessons.forEach((l, i) => { if (hit(l.lesson) || [...out.people].some(p => l.lesson.toLowerCase().includes(p))) out.lessons.add(i); });
+  return out;
+}   /* folders whose notes are shown; with many folders only these expand */
 function drawTree(scope) {
   if (!window.vis) { $('canvas').innerHTML = '<p class="say">The graph library did not load.</p>'; return; }
   const N = [], E = [], hot = { color: { color: '#16181b' }, width: 2.5 }, add = (n, from, x = {}) => { N.push(n); if (from) E.push({ from, to: n.id, ...x }); };
-  const hotIds = new Set([...(found || []), ...recent]), parentOf = {};
+  const hotIds = new Set([...(found || []), ...recent, ...lit.files]), parentOf = {};
   const link = (from, to, x = {}) => { parentOf[to] = from; E.push({ id: from + '>' + to, from, to, ...x }); };
   const node = (n, from, x) => { N.push(n); if (from) link(from, n.id, x); };
   const folders = (items, root) => {
@@ -531,7 +548,7 @@ function drawTree(scope) {
       if (!show) continue;
       for (const x of f.files) {
         node({ id: 'x:' + x.id, label: `<b>${clean(x.name)}</b>\n${clean(short(x.text, 80))}`, group: hotIds.has(x.id) ? 'found' : 'note', path: f.path, file: x.id }, 'f:' + f.path);
-        for (const who of x.people) node({ id: 'p:' + x.id + who, label: clean(who), group: 'person' }, 'x:' + x.id, { dashes: true });
+        for (const who of x.people) node({ id: 'p:' + x.id + who, label: clean(who), group: lit.people.has(who.toLowerCase()) ? 'personLit' : 'person', lit: lit.people.has(who.toLowerCase()) }, 'x:' + x.id, { dashes: true });
       }
     }
   };
@@ -540,7 +557,7 @@ function drawTree(scope) {
     node({ id: 'root', label: '<b>Memory</b>', group: 'root' });
     node({ id: 'mem', label: '<b>MEMORY.md</b>\nwhat Vera learned', group: 'dir' }, 'root');
     lessons.forEach((l, i) => { const isNew = newL.has(l.lesson);
-      node({ id: 'l' + i, label: `${isNew ? '<b>NEW</b>  ' : ''}${clean(l.lesson)}\n<i>used in ${l.uses} later ${l.uses === 1 ? 'request' : 'requests'}</i>`, group: isNew ? 'lessonNew' : 'lesson' }, 'mem', isNew || usedL.has(l.lesson) ? { color: { color: '#00803a' }, width: 2.5 } : {}); });
+      node({ id: 'l' + i, label: `${isNew ? '<b>NEW</b>  ' : ''}${clean(l.lesson)}\n<i>used in ${l.uses} later ${l.uses === 1 ? 'request' : 'requests'}</i>`, group: lit.lessons.has(i) ? 'lessonLit' : isNew ? 'lessonNew' : 'lesson', lit: lit.lessons.has(i) }, 'mem', isNew || usedL.has(l.lesson) ? { color: { color: '#00803a' }, width: 2.5 } : {}); });
     for (const [st, name] of [['been', 'Been to'], ['planned', 'Planned'], ['idea', 'Ideas']]) {
       const items = kb.filter(f => f.status === st); if (!items.length) continue;
       node({ id: 'h:' + st, label: `<b>${name}</b>\n${items.length} ${items.length === 1 ? 'folder' : 'folders'}`, group: 'dir' }, 'root');
@@ -553,9 +570,10 @@ function drawTree(scope) {
     if (!items.length) node({ id: 'none', label: 'Nothing here yet', group: 'more' }, 'root');
   }
   /* The route: every edge from the root down to a file that was just saved or used in the chat. */
-  for (const n of N) if (n.file && hotIds.has(n.file)) for (let c = n.id; parentOf[c]; c = parentOf[c]) { const e = E.find(x => x.id === parentOf[c] + '>' + c); if (e) Object.assign(e, { color: { color: '#e0a800' }, width: 4 }); }
+  for (const n of N) if ((n.file && hotIds.has(n.file)) || n.lit) for (let c = n.id; parentOf[c]; c = parentOf[c]) { const e = E.find(x => x.id === parentOf[c] + '>' + c); if (e) Object.assign(e, { color: { color: '#e0a800' }, width: 4 }); }
   if (memNet) memNet.destroy();
-  $('canvas').innerHTML = '<div id="memgraph"></div>';
+  const nLit = lit.files.size + lit.people.size + lit.lessons.size;
+  $('canvas').innerHTML = (lit.q && nLit && scope === 'memory' ? `<div class="litq">Lit up for “${esc(short(lit.q, 70))}”: ${lit.files.size} ${lit.files.size === 1 ? 'note' : 'notes'}, ${lit.people.size} ${lit.people.size === 1 ? 'person' : 'people'}, ${lit.lessons.size} ${lit.lessons.size === 1 ? 'lesson' : 'lessons'}</div>` : '') + '<div id="memgraph"></div>';
   memNet = new vis.Network($('memgraph'), { nodes: new vis.DataSet(N), edges: new vis.DataSet(E) }, {
     groups: MEM_GROUPS,
     layout: { hierarchical: { direction: 'LR', sortMethod: 'directed', levelSeparation: 320, nodeSpacing: 120, treeSpacing: 140, shakeTowards: 'roots' } },
@@ -576,7 +594,7 @@ function drawFiles() {
   if (!editing) { const x = allFiles().find(y => recent.has(y.id)); editing = x ? { id: x.id } : { mem: 1 }; }
   const file = editing.id ? allFiles().find(y => y.id === editing.id) : null;
   if (editing.id && !file) editing = { mem: 1 };
-  const side = `<div class="fx-side"><button class="fx-file ${editing.mem ? 'on' : ''}" data-edit-mem>MEMORY.md</button>${groups.map(([st, name]) => { const items = kb.filter(f => f.status === st); return items.length ? `<details open><summary>${name}</summary>${items.map(f => `<details ${file && file.folder.path === f.path ? 'open' : ''} class="fx-dir"><summary>${esc(f.path.split('/').at(-1))}/</summary>${f.files.map(x => `<button class="fx-file ${file && file.id === x.id ? 'on' : ''} ${recent.has(x.id) ? 'hot' : ''}" data-edit="${esc(x.id)}">${esc(x.name)}</button>`).join('')}</details>`).join('')}</details>` : ''; }).join('')}</div>`;
+  const side = `<div class="fx-side"><button class="fx-file ${editing.mem ? 'on' : ''} ${lit.lessons.size ? 'hot' : ''}" data-edit-mem>MEMORY.md</button>${groups.map(([st, name]) => { const items = kb.filter(f => f.status === st); return items.length ? `<details open><summary>${name}</summary>${items.map(f => `<details ${file && file.folder.path === f.path ? 'open' : ''} class="fx-dir"><summary>${esc(f.path.split('/').at(-1))}/</summary>${f.files.map(x => `<button class="fx-file ${file && file.id === x.id ? 'on' : ''} ${recent.has(x.id) || lit.files.has(x.id) ? 'hot' : ''}" data-edit="${esc(x.id)}">${esc(x.name)}</button>`).join('')}</details>`).join('')}</details>` : ''; }).join('')}</div>`;
   const title = editing.mem ? 'notes/MEMORY.md' : `${file.folder.path}/${file.name}`;
   const text = editing.mem ? memoryMd : file.text;
   $('canvas').innerHTML = `<div class="fx">${side}<div class="fx-main"><div class="fx-head"><b>${esc(title)}</b><span id="fxMsg">${editing.mem ? 'Vera reads this before every request' : file.people.length ? 'People: ' + esc(file.people.join(', ')) : ''}</span><button class="fx-save" data-save>Save</button></div><textarea id="fxText" spellcheck="true">${esc(text)}</textarea></div></div>`;
@@ -730,7 +748,7 @@ async function speak(text, id) {
 /* ============================================================
    PLAY DEMO: the whole story, live or sample
    ============================================================ */
-function reset() { kb = seed(); persist(); g = null; cur = null; panel = null; found = null; run = null; seen.clear(); $('thread').innerHTML = ''; $('lock').classList.remove('up'); island(); clock(); draw(); }
+function reset() { lit = { files: new Set(), people: new Set(), lessons: new Set(), q: '' }; recent.clear(); kb = seed(); persist(); g = null; cur = null; panel = null; found = null; run = null; seen.clear(); $('thread').innerHTML = ''; $('lock').classList.remove('up'); island(); clock(); draw(); }
 async function play() {
   if (playing) { playing = 0; island(); $('playBtn').textContent = 'Play demo'; return; }
   if (busy) return;
