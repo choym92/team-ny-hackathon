@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neighborhood Ticker</title>
+<style>
+  :root { --bg: #0b0d10; --panel: #12161b; --line: #222831; --ink: #e8eaed; --muted: #8a919c; --up: #2fbf71; --down: #f0565b; --flat: #8a919c; --accent: #f2b33d; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif; }
+  .mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+  .tape { overflow: hidden; white-space: nowrap; border-bottom: 1px solid var(--line); background: #07090b; padding: 8px 0; }
+  .tape-inner { display: inline-block; padding-left: 100%; animation: scroll 60s linear infinite; }
+  .tape span { margin-right: 32px; }
+  @keyframes scroll { to { transform: translateX(-100%); } }
+  main { max-width: 1080px; margin: 0 auto; padding: 24px 24px 60px; }
+  header { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  h1 { margin: 0; font-size: 26px; letter-spacing: -.02em; } h1 span { color: var(--accent); }
+  .tag { color: var(--muted); margin: 2px 0 0; }
+  .controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  input { font: inherit; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; width: 150px; }
+  button { font: inherit; font-weight: 600; border: 0; border-radius: 8px; padding: 8px 14px; background: var(--accent); color: #111; cursor: pointer; }
+  button.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); font-weight: 500; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .status { color: var(--muted); font-size: 13px; margin: 14px 0 8px; min-height: 20px; }
+  .error { color: var(--down); }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  td { padding: 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  tr.row { cursor: pointer; } tr.row:hover td { background: var(--panel); }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .sym { font-weight: 700; color: var(--accent); }
+  .boro { color: var(--muted); font-size: 12px; }
+  .up { color: var(--up); } .down { color: var(--down); } .flat { color: var(--flat); }
+  .summary { color: var(--muted); max-width: 420px; }
+  .pending td { color: var(--muted); }
+  .detail td { background: var(--panel); padding: 14px 18px 18px; }
+  .mover { display: grid; grid-template-columns: 44px 1fr; gap: 10px; padding: 6px 0; }
+  .chip { display: inline-block; font-size: 12px; font-weight: 700; border-radius: 6px; padding: 1px 0; text-align: center; }
+  .chip.up { background: rgba(47,191,113,.15); } .chip.down { background: rgba(240,86,91,.15); } .chip.flat { background: rgba(138,145,156,.15); }
+  .meta { color: var(--muted); font-size: 12px; }
+  a { color: #8ab4f8; }
+  .brief { white-space: pre-wrap; margin-top: 12px; border-left: 2px solid var(--accent); padding-left: 12px; }
+  .receipt { margin-top: 18px; font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="tape mono"><div class="tape-inner" id="tape">Loading the board…</div></div>
+<main>
+  <header>
+    <div>
+      <h1>Neighborhood <span>Ticker</span></h1>
+      <p class="tag">Every NYC neighborhood trades on this week's news. Claude rates each story's impact on residents, live from Tavily.</p>
+    </div>
+    <div class="controls">
+      <input id="name" placeholder="Add: Sunnyside">
+      <input id="borough" placeholder="Borough" style="width:110px">
+      <button class="ghost" id="add">Add</button>
+      <button id="refresh">Refresh</button>
+    </div>
+  </header>
+  <div class="status" id="status"></div>
+  <table>
+    <thead><tr><th>Symbol</th><th>Neighborhood</th><th class="num">Index</th><th class="num">24h</th><th>7 days</th><th>What moved it</th></tr></thead>
+    <tbody id="board"></tbody>
+  </table>
+  <div class="receipt mono" id="receipt"></div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const rows = new Map();
+let open = null;
+
+const dir = (n) => (n > 0 ? "up" : n < 0 ? "down" : "flat");
+const signed = (n) => (n > 0 ? `▲ +${n}` : n < 0 ? `▼ ${n}` : "■ 0");
+const ago = (iso) => {
+  if (!iso) return "date unknown";
+  const h = Math.round((Date.now() - Date.parse(iso)) / 3.6e6);
+  return h < 1 ? "just now" : h < 24 ? `${h}h ago` : `${Math.round(h / 24)}d ago`;
+};
+
+function spark(values) {
+  const w = 110, h = 28, min = Math.min(...values), max = Math.max(...values), span = max - min || 1;
+  const pts = values.map((v, i) => `${(i / (values.length - 1)) * w},${h - 3 - ((v - min) / span) * (h - 6)}`).join(" ");
+  const color = values.at(-1) > values[0] ? "var(--up)" : values.at(-1) < values[0] ? "var(--down)" : "var(--flat)";
+  return `<svg width="${w}" height="${h}"><polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2"/></svg>`;
+}
+
+function render() {
+  const list = [...rows.values()];
+  $("board").innerHTML = list.map((r) => {
+    if (r.pending || r.error) {
+      return `<tr class="pending"><td class="sym mono">${esc(r.symbol)}</td><td>${esc(r.name)}</td><td colspan="4">${r.error ? `<span class="error">${esc(r.error)}</span>` : "Reading the news…"}</td></tr>`;
+    }
+    const main = `<tr class="row" data-sym="${esc(r.symbol)}">
+      <td class="sym mono">${esc(r.symbol)}</td>
+      <td>${esc(r.name)}<div class="boro">${esc(r.borough)} · ${r.stories} rated stories</div></td>
+      <td class="num mono">${r.index}</td>
+      <td class="num mono ${dir(r.change)}">${signed(r.change)}</td>
+      <td>${spark(r.spark)}</td>
+      <td class="summary">${esc(r.summary)}</td></tr>`;
+    if (open !== r.symbol) return main;
+    const movers = r.movers.length
+      ? r.movers.map((m) => `<div class="mover"><span class="chip mono ${dir(m.impact)}">${m.impact > 0 ? "+" : ""}${m.impact}</span>
+          <div><a href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.title)}</a>
+          <div class="meta">${esc(m.category)} · ${ago(m.published)} · ${esc(m.reason)}</div></div></div>`).join("")
+      : `<div class="meta">No stories this week were mainly about ${esc(r.name)}.</div>`;
+    return main + `<tr class="detail"><td colspan="6">${movers}
+      <div style="margin-top:12px"><button data-explain="${esc(r.symbol)}">Why did it move?</button></div>
+      <div id="brief-${esc(r.symbol)}"></div></td></tr>`;
+  }).join("");
+  const done = list.filter((r) => !r.pending && !r.error);
+  $("tape").innerHTML = done.length
+    ? done.concat(done).map((r) => `<span><b>${esc(r.symbol)}</b> ${r.index} <span class="${dir(r.change)}">${signed(r.change)}</span></span>`).join("")
+    : "Loading the board…";
+}
+
+async function loadBoard(refresh) {
+  $("refresh").disabled = true;
+  $("status").textContent = refresh ? "Pulling this week's news for every neighborhood…" : "Loading…";
+  $("receipt").textContent = "";
+  try {
+    const res = await fetch(`/api/board${refresh ? "?refresh=1" : ""}`);
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = "";
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, i); buf = buf.slice(i + 1);
+        if (!line.trim()) continue;
+        const ev = JSON.parse(line);
+        if (ev.type === "row") rows.set(ev.row.symbol, ev.row);
+        if (ev.type === "error") rows.set(ev.symbol, { symbol: ev.symbol, name: ev.name, error: ev.message });
+        if (ev.type === "done") {
+          $("status").textContent = `As of ${new Date(ev.asOf).toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" })} New York time${ev.cached ? " (cached; Refresh for live)" : ""}. Index = 100 + the sum of this week's story impacts; 24h = stories from the last day.`;
+          if (ev.receipt) $("receipt").textContent = `Tavily: ${ev.receipt.searches} searches, ${ev.receipt.credits} credits · Claude: ${ev.receipt.inputTokens} in / ${ev.receipt.outputTokens} out tokens · ${ev.receipt.seconds}s`;
+        }
+        render();
+      }
+    }
+  } catch (err) {
+    $("status").innerHTML = `<span class="error">${esc(err.message)}</span>`;
+  }
+  $("refresh").disabled = false;
+}
+
+$("board").addEventListener("click", async (e) => {
+  const btn = e.target.closest("button[data-explain]");
+  if (btn) {
+    const sym = btn.dataset.explain;
+    btn.disabled = true;
+    btn.textContent = "Claude is reading the stories…";
+    const box = $(`brief-${sym}`);
+    try {
+      const res = await fetch("/api/explain", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ symbol: sym }) });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      const r = data.receipt;
+      box.innerHTML = `<div class="brief">${esc(data.brief)}</div><div class="receipt mono">Tavily: ${r.searches} searches, ${r.extracts} page reads, ${r.credits} credits · Claude: ${r.inputTokens} in / ${r.outputTokens} out tokens · ${r.seconds}s</div>`;
+    } catch (err) {
+      box.innerHTML = `<div class="error">${esc(err.message)}</div>`;
+    }
+    btn.remove();
+    return;
+  }
+  if (e.target.closest("a")) return;
+  const tr = e.target.closest("tr.row");
+  if (!tr) return;
+  open = open === tr.dataset.sym ? null : tr.dataset.sym;
+  render();
+});
+
+$("refresh").onclick = () => loadBoard(true);
+$("add").onclick = async () => {
+  const name = $("name").value.trim();
+  if (!name) return;
+  const borough = $("borough").value.trim();
+  const tmp = name.toUpperCase().slice(0, 4);
+  rows.set(tmp, { symbol: tmp, name, pending: true });
+  render();
+  const res = await fetch(`/api/row?name=${encodeURIComponent(name)}&borough=${encodeURIComponent(borough)}`);
+  const data = await res.json();
+  rows.delete(tmp);
+  if (res.ok) rows.set(data.row.symbol, data.row);
+  else rows.set(tmp, { symbol: tmp, name, error: data.error });
+  $("name").value = ""; $("borough").value = "";
+  render();
+};
+
+loadBoard(false);
+</script>
+</body>
+</html>
