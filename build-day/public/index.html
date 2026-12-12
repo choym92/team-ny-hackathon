@@ -437,7 +437,7 @@ async function submit(text) {
     run.secs = (performance.now() - run.t0) / 1000; typing.remove();
     if (r.kind === 'events') showEvents(r.events);
     else if (r.kind === 'note') { cur = r.f.status; found = [r.file.id]; open.add(r.f.path); panel = { folder: r.f.path }; draw(r.f.path); bubble('vera', `Saved to ${r.f.title}.${r.file.people.length ? `\nPeople: ${r.file.people.join(', ')}` : ''}${r.file.follow_ups.length ? `\nFollow up: ${r.file.follow_ups.join(', ')}` : ''}`); }
-    else if (r.kind === 'recall') { const x = r.hits[0]; if (x) { cur = x.folder.status; found = r.hits.map(h => h.id); open.add(x.folder.path); } panel = { say: r.answer }; draw(); if (x) { const n = document.querySelector('.file.found'); if (n) n.scrollIntoView({ block: 'nearest' }); } bubble('vera', r.answer + (x && x.text !== r.answer ? `\n\n“${x.text}”` : '')); }
+    else if (r.kind === 'recall') { const x = r.hits[0]; if (x) { cur = x.folder.status; found = r.hits.map(h => h.id); open.add(x.folder.path); } panel = { say: r.answer }; draw(); if (x) { const n = document.querySelector('.file.found'); if (n) n.scrollIntoView({ block: 'nearest' }); } bubble('vera', r.answer + (x && x.text !== r.answer ? `\n\n“${short(x.text, 140)}”` : '')); }
     else { panel = { say: r.text }; draw(); bubble('vera', r.text); }
     if (run.live && lastUse.learned.length) { const l = document.createElement('div'); l.className = 'learn'; l.textContent = 'Vera learned: ' + lastUse.learned.join('; '); $('thread').append(l); bottom(); }
   } catch (e) { typing.remove(); if (g) g.searches.forEach(s => s.wait = false); panel = { say: e.message }; draw(); bubble('vera', e.message + ' Your saved notes still work.'); }
@@ -651,16 +651,22 @@ async function press() { const a = $('ab'); a.classList.remove('ring'); void a.o
 async function sent() { island('sent'); await sleep(850); island(); $('lock').classList.add('up'); await sleep(350); }
 async function listen() {
   if (busy || playing) return;
-  if (rec) return rec.stop();
+  if (rec) return rec.stopNow ? rec.stopNow() : rec.stop();
   press();
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const type = () => { island(); $('lock').classList.add('up'); $('pIn').placeholder = 'Type your message'; $('pIn').focus(); };
   if (!SR) return type();
-  let text = '';
-  rec = new SR(); rec.lang = 'en-US'; rec.interimResults = true;
-  rec.onresult = e => { text = [...e.results].map(r => r[0].transcript).join(''); $('heard').textContent = text; };
-  rec.onend = async () => { rec = null; if (!text.trim()) return type(); await sent(); submit(text); };
-  island('open'); try { rec.start(); } catch { rec = null; type(); }
+  /* Keep listening through pauses: stop on a second press of the Action Button, or after 4 s of silence. */
+  let done = '', text = '', quiet, stopping = false;
+  const r = rec = new SR(); r.lang = 'en-US'; r.interimResults = true; r.continuous = true;
+  const hush = () => { clearTimeout(quiet); quiet = setTimeout(() => { stopping = true; r.stop(); }, 4000); };
+  r.onresult = e => { let fin = '', live = ''; for (const x of e.results) (x.isFinal ? (fin += x[0].transcript) : (live += x[0].transcript)); text = (done + ' ' + fin + live).trim(); $('heard').textContent = text; hush(); };
+  r.onend = async () => {
+    if (!stopping && rec === r) { done = text; try { return r.start(); } catch {} }   /* the browser ended on its own: keep going */
+    clearTimeout(quiet); rec = null; if (!text.trim()) return type(); await sent(); submit(text);
+  };
+  r.stopNow = () => { stopping = true; r.stop(); };
+  island('open'); hush(); try { r.start(); } catch { rec = null; type(); }
 }
 async function speak(text, id) {
   await press(); island('open'); await sleep(550);
